@@ -1,0 +1,26 @@
+name: refresh stars
+
+on:
+  schedule:
+    - cron: "17 20 * * *"  # 03:17 in Vietnam
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: python3 tools/build.py --stars
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - name: Commit only when a star count changed
+        run: |
+          git add tools/stars.json assets
+          git diff --cached --quiet && exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "chore: refresh star counts"
+          git push

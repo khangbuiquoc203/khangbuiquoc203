@@ -1,4 +1,10 @@
-"""Build every SVG in assets/. Edit the CONFIG block, then: python tools/build.py"""
+"""Build every SVG in assets/. Edit the CONFIG block, then: python tools/build.py
+
+Add --stars to refresh the star counts in tools/stars.json first (needs the gh CLI).
+"""
+import json
+import subprocess
+import sys
 from pathlib import Path
 from random import Random
 
@@ -6,24 +12,44 @@ import sprites as S
 from pixel import Canvas, document, text_w
 
 # ---------------------------------------------------------------- CONFIG
+USER = "khangbuiquoc203"
 NAME = "KHANG Q. BUI"
+ROLE = "AI ENGINEER"
 DIALOG = [
-    ("KING MEOW", "WELCOME, TRAVELER! YOU HAVE", "ENTERED THE PAW CASTLE."),
-    ("SIR WOOF", "KHANG FORGES PYTHON TOOLS,", "GAMES AND AI EXPERIMENTS."),
-    ("MAGE WHISKERS", "SCROLL DOWN TO READ THE", "QUEST LOG. MIND THE CATS!"),
+    ("KING MEOW", "WELCOME! KHANG IS AN AI", "ENGINEER IN HO CHI MINH CITY."),
+    ("SIR WOOF", "BY DAY: AI AUTOMATION AT", "BOSCH. BY NIGHT: OPEN SOURCE."),
+    ("MAGE WHISKERS", "HIS MAGIC: COMPUTER VISION,", "LLM, RAG, FAST INFERENCE."),
 ]
-INFO = [("NAME", "KHANG"), ("CLASS", "PYTHON KNIGHT"), ("GUILD", "PAW CASTLE"), ("PET", "CATS & DOGS")]
+INFO = [("NAME", "KHANG BUI"), ("CLASS", "AI ENGINEER"), ("GUILD", "BOSCH VIETNAM"), ("REALM", "HCM CITY")]
 BARS = [("HP", "COFFEE", 85, "r"), ("MP", "CURIOSITY", 95, "u"), ("XP", "QUESTS", 70, "y")]
+BUFFS = ["TOP 5 GPA", "IELTS 6.5", "NIGHT OWL"]
 GEAR = [
-    ("WEAPONS", "LANGUAGES", "SWORD", ["PYTHON", "TYPESCRIPT", "SHELL"]),
-    ("ARMOR", "TOOLS", "SHIELD", ["GIT", "DOCKER", "GITHUB CI"]),
-    ("POTIONS", "MAGIC", "POTION", ["JUPYTER", "VISION AI", "LATEX"]),
+    ("WEAPONS", "LANGUAGES", "SWORD", ["PYTHON", "C/C++", "TYPESCRIPT", "SQL"]),
+    ("ARMOR", "VISION AI", "SHIELD", ["PYTORCH", "DEEPSTREAM", "TENSORRT", "CUDA"]),
+    ("POTIONS", "LLM APPS", "POTION", ["LLM + RAG", "GRAPHRAG", "REACT", "DOCKER"]),
 ]
+# slug, repo, tag, tag colour, name, description, icon, extra chips (featured card)
 QUESTS = [
-    ("vicecut", "MAIN QUEST", "r", "VICECUT", ["AI FINDS THE BEST GTA VI STREAM", "MOMENTS AND CUTS 9:16 CLIPS."], "PALM"),
-    ("mc-server-hub", "SIDE QUEST", "u", "MC SERVER HUB", ["RUN MANY MINECRAFT SERVERS", "FROM ONE WINDOWS APP."], "SERVER"),
-    ("informed-rrt", "PARTY QUEST", "v", "INFORMED RRT*", ["PATH PLANNING FROM SCRATCH,", "TESTED AGAINST OMPL."], "TREE"),
-    ("sokoban", "OLD QUEST", "Y", "SOKOBAN", ["PUSH THE CRATES. A CLASSIC", "PUZZLE GAME IN PYTHON."], "CRATE"),
+    ("vicecut", "vicecut", "MAIN QUEST", "r", "VICECUT",
+     ["AI FINDS THE BEST GTA VI STREAM", "MOMENTS AND CUTS 9:16 CLIPS."], "PALM", ["OPEN SOURCE", "ON PYPI"]),
+    ("mc-server-hub", "mc-server-hub", "SIDE QUEST", "u", "MC SERVER HUB",
+     ["RUN MANY MINECRAFT SERVERS", "FROM ONE WINDOWS APP."], "SERVER", []),
+    ("informed-rrt", "informed-rrtstar-asignment", "PARTY QUEST", "v", "INFORMED RRT*",
+     ["PATH PLANNING FROM SCRATCH,", "TESTED AGAINST OMPL."], "TREE", []),
+]
+CAREER = [  # years, title, place, colour
+    ("2026-NOW", "AI AUTOMATION ENGINEER", "BOSCH GLOBAL SOFTWARE TECH", "r"),
+    ("2025-26", "AI ENGINEER", "GTEL OTS: VIDEO AI, GRAPHRAG", "r"),
+    ("2024-25", "EMBEDDED TEST INTERN", "BOSCH GLOBAL SOFTWARE TECH", "r"),
+    ("2024", "SOFTWARE INTERN", "FPT SOFTWARE: REACT WEB APP", "r"),
+    ("2026-28", "MSC COMPUTER SCIENCE", "HCMUT, VNU-HCM (IN PROGRESS)", "u"),
+    ("2021-25", "BACHELOR OF IT, AI MAJOR", "HCMUTE, GPA 3.5/4.0", "u"),
+]
+TROPHIES = [  # cup colour, dark colour, title, detail
+    ("y", "Y", "TOP 3 GLOBAL IN SPEED", "NIST FACE RECOGNITION TEST, GTEL OTS"),
+    ("y", "Y", "TOP 3, CTF HCMUTE", "SECURITY COMPETITION, 2023"),
+    ("s", "S", "TOP 27, ASCIS 2023", "ASEAN STUDENT SECURITY CONTEST"),
+    ("c", "u", "DEEP LEARNING SPECIALIZATION", "DEEPLEARNING.AI, 5 COURSES, 2026"),
 ]
 # -----------------------------------------------------------------------
 OUT = Path(__file__).resolve().parent.parent / "assets"
@@ -187,9 +213,11 @@ def banner():
     w = text_w(NAME, 2) + 18
     x0 = 140 - w // 2
     c.rect(x0 + 8, 0, 2, 6, "Y").rect(x0 + w - 10, 0, 2, 6, "Y")
-    c.rect(x0 + 1, 4, w - 2, 28, "k").rect(x0, 5, w, 26, "k").rect(x0 + 1, 5, w - 2, 26, "Y")
-    c.rect(x0 + 3, 7, w - 6, 22, "V").rect(x0 + 3, 7, w - 6, 1, "v")
-    c.ctext(NAME, 140, 11, "y", 2, shadow="k")
+    c.rect(x0 + 1, 2, w - 2, 32, "k").rect(x0, 3, w, 30, "k").rect(x0 + 1, 3, w - 2, 30, "Y")
+    c.rect(x0 + 3, 5, w - 6, 26, "V").rect(x0 + 3, 5, w - 6, 1, "v")
+    c.ctext(NAME, 140, 7, "y", 2, shadow="k").ctext(ROLE, 140, 23, "w", shadow="k")
+    rw = text_w(ROLE) // 2 + 6
+    c.rect(140 - rw - 30, 26, 30, 1, "Y").rect(140 + rw, 26, 30, 1, "Y")
 
     moon = layer(lambda c: c.rect(205, 40, 5, 7, "w").rect(204, 41, 7, 5, "w").rect(206, 43, 2, 2, "T"))
     bars = layer(lambda c: [window_bars(c, wx, 34, 34) for wx in (78, 202)])
@@ -252,7 +280,7 @@ def status():
         c.rect(66, 21 + i * 13, 118, 1, "T")
     c.rect(192, 9, 1, 72, "T")
     c.text("BUFFS", 200, 12, "r")
-    for i, s in enumerate(("PURR +10", "ZOOMIES", "NIGHT OWL")):
+    for i, s in enumerate(BUFFS):
         c.sprite(S.HEART, 200, 24 + i * 13).text(s, 211, 24 + i * 13, "N")
     c.text("DEBUFF", 200, 64, "V").text("CAT ON KEYS", 200, 74, "N")
     out = ""
@@ -275,7 +303,7 @@ def status():
 
 
 def inventory():
-    H = 82
+    H = 95
     back, c, extra = Canvas(W, H), Canvas(W, H), ""
     for i, (head, sub, icon, items) in enumerate(GEAR):
         x = i * 95
@@ -284,15 +312,15 @@ def inventory():
         c.rect(x + 8, 28, 74, 1, "T")
         for j, it in enumerate(items):
             y = 34 + j * 13
-            c.rect(x + 8, y - 1, 9, 9, "k").rect(x + 9, y, 7, 7, "uevyrc"[(i * 3 + j) % 6]).rect(x + 9, y, 7, 2, "w")
+            c.rect(x + 8, y - 1, 9, 9, "k").rect(x + 9, y, 7, 7, "uevyrc"[(i * 4 + j) % 6]).rect(x + 9, y, 7, 2, "w")
             c.text(it, x + 21, y, "N")
         extra += f'<g class="c" style="animation-delay:-{i}s"><path fill="#d99a26" opacity=".35" d="M{x+6} 32h78v11h-78z"/></g>'
-    css = ".c{animation:c 6s steps(1) infinite}@keyframes c{33%{transform:translateY(13px)}66%{transform:translateY(26px)}}"
+    css = ".c{animation:c 8s steps(1) infinite}@keyframes c{25%{transform:translateY(13px)}50%{transform:translateY(26px)}75%{transform:translateY(39px)}}"
     return document(W, H, back.svg() + extra + c.svg(), "Inventory: languages and tools", css)
 
 
-def quest(kind, col, name, lines, icon):
-    H = 50
+def quest(kind, col, name, lines, icon, chips, stars):
+    H = 64 if chips else 50
     c = Canvas(W, H)
     parchment(c, 0, 0, W, H)
     c.rect(8, 8, 34, 34, "k").rect(9, 9, 32, 32, "Y")
@@ -304,9 +332,60 @@ def quest(kind, col, name, lines, icon):
     c.text(name, 49 + w + 6, 9, "N")
     for j, s in enumerate(lines):
         c.text(s, 49, 23 + j * 10, "n")
+    if chips:  # featured card: big star chip under the description
+        label = f"{stars} STARS"
+        w = text_w(label) + 19
+        c.rect(49, 44, w, 13, "k").rect(50, 45, w - 2, 11, "y").rect(50, 45, w - 2, 1, "w")
+        c.sprite(S.STAR, 53, 47).text(label, 63, 47, "N")
+        x = 49 + w + 6
+        for chip in chips:
+            x += tag(c, chip, x, 45, "V") + 5
+    elif stars:
+        c.sprite(S.STAR, 247, 8).text(str(stars), 257, 8, "N")
     btn = layer(lambda c: c.rect(242, 19, 28, 13, "k").rect(243, 20, 26, 11, "r").rect(243, 20, 26, 1, "p").text("GO", 246, 22, "w").text(">", 261, 22, "y"), h=H, attrs='class="i"')
     css = ".i{animation:i 1.2s steps(1) infinite}@keyframes i{50%{transform:translateX(1px)}}"
     return document(W, H, c.svg() + btn, f"{kind.title()}: {name.title()}", css)
+
+
+def career():
+    H = 14 + 24 * len(CAREER)
+    c = Canvas(W, H)
+    parchment(c, 0, 0, W, H)
+    c.rect(72, 14, 2, 24 * (len(CAREER) - 1), "n")
+    for i, (years, title, place, col) in enumerate(CAREER):
+        y = 10 + i * 24
+        c.text(years, 10, y, "n").rect(69, y, 8, 8, "k").rect(70, y + 1, 6, 6, col).rect(70, y + 1, 2, 2, "w")
+        c.text(title, 86, y, "N").text(place, 86, y + 10, "b")
+        if i:
+            c.rect(86, y - 4, 182, 1, "T")
+    cat = "".join(layer(lambda c: c.sprite(f, 246, 6), h=H, attrs=f'class="{k}"') for f, k in zip(S.CAT_WALK, "ab"))
+    here = layer(lambda c: c.rect(71, 12, 4, 4, "y"), h=H, attrs='class="a"')
+    return document(W, H, c.svg() + here + cat, "Career and education timeline", FLIP)
+
+
+def trophies():
+    H = 14 + 23 * len(TROPHIES)
+    c, shine = Canvas(W, H), ""
+    parchment(c, 0, 0, W, H)
+    for i, (col, dark, title, detail) in enumerate(TROPHIES):
+        y = 10 + i * 23
+        c.sprite(S.CUP, 11, y - 1, {"y": col, "Y": dark}).text(title, 36, y, "r").text(detail, 36, y + 10, "n")
+        if i:
+            c.rect(36, y - 4, 232, 1, "T")
+        shine += f'<path class="s" style="animation-delay:-{i*.8:.1f}s" fill="#fff" d="M26 {y-2}h1v1h1v1h-1v1h-1v-1h-1v-1h1z"/>'
+    css = ".s{animation:s 3.2s steps(1) infinite}@keyframes s{0%{opacity:0}75%{opacity:1}}"
+    return document(W, H, c.svg() + shine, "Trophies and certificates", css)
+
+
+def star_counts():
+    cache = Path(__file__).with_name("stars.json")
+    if "--stars" in sys.argv:
+        counts = {}
+        for q in QUESTS:
+            cmd = ["gh", "api", f"repos/{USER}/{q[1]}", "--jq", ".stargazers_count"]
+            counts[q[1]] = int(subprocess.run(cmd, check=True, capture_output=True, text=True).stdout)
+        cache.write_text(json.dumps(counts, indent=2) + "\n", encoding="utf-8", newline="\n")
+    return json.loads(cache.read_text(encoding="utf-8"))
 
 
 def footer():
@@ -347,11 +426,14 @@ def footer():
 
 def main():
     OUT.mkdir(exist_ok=True)
-    files = {"banner": banner(), "status": status(), "inventory": inventory(), "footer": footer()}
-    for key, label in (("status", "CHARACTER STATUS"), ("inventory", "INVENTORY"), ("quests", "QUEST LOG")):
+    files = {"banner": banner(), "status": status(), "inventory": inventory(), "footer": footer(),
+             "career": career(), "trophies": trophies()}
+    for key, label in (("status", "CHARACTER STATUS"), ("inventory", "INVENTORY"), ("quests", "QUEST LOG"),
+                       ("career", "ADVENTURE LOG"), ("trophies", "TROPHY ROOM")):
         files[f"sign-{key}"] = sign(label)
-    for slug, *q in QUESTS:
-        files[f"quest-{slug}"] = quest(*q)
+    stars = star_counts()
+    for slug, repo, *q in QUESTS:
+        files[f"quest-{slug}"] = quest(*q, stars[repo])
     for name, svg in files.items():
         (OUT / f"{name}.svg").write_text(svg, encoding="utf-8", newline="\n")
         print(f"{name:22} {len(svg)/1024:6.1f} KB")

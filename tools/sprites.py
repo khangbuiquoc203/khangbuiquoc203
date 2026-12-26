@@ -148,9 +148,8 @@ TREE = [
     "ktkkttmmmttttktk", "kttttkmmmtttttuk", "ktttktmmmtttttkk", "kttkttttktttttkk",
     "ktuktttttkkttktk", "ktttttttttteektk", "kttttttttttteetk", "kkkkkkkkkkkkkkkk",
 ]
-CRATE = [
-    "kkkkkkkkkkkkkkkk", "kbbbbbbbbbbbbbbk", "kbBBBBBBBBBBBBbk", "kbBbbnnnnnnbbBbk",
-    "kbBbbbnnnnbbbBbk", "kbBnbbbnnbbbnBbk", "kbBnnbbbbbbnnBbk", "kbBnnnbbbbnnnBbk",
-    "kbBnnnbbbbnnnBbk", "kbBnnbbbbbbnnBbk", "kbBnbbbnnbbbnBbk", "kbBbbbnnnnbbbBbk",
-    "kbBbbnnnnnnbbBbk", "kbBBBBBBBBBBBBbk", "kbbbbbbbbbbbbbbk", "kkkkkkkkkkkkkkkk",
-]
+STAR = ["...k...", "..kyk..", "kkkykkk", "kyyyyyk", ".kyyyk.", "kyykyyk", "kkk.kkk"]
+CUP = mirror([
+    "..kkkkkk", ".kkywyyy", "kykywyyy", "kykywyyy", "kykywyyy", ".kkywyyy", "..kyyyyy", "...kyyyy",
+    "....kYYY", ".....kkY", "......kY", "......kY", "....kkYY", "...knnnn", "...kkkkk",
+])
