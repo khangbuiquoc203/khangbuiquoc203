@@ -1,4 +1,4 @@
-name: refresh stars
+name: refresh data
 
 on:
   schedule:
@@ -13,14 +13,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - run: python3 tools/build.py --stars
+      - run: python3 tools/build.py --fetch
         env:
           GH_TOKEN: ${{ github.token }}
-      - name: Commit only when a star count changed
+      - name: Commit only when something changed
         run: |
-          git add tools/stars.json assets
+          git add tools/data.json assets README.md
           git diff --cached --quiet && exit 0
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -m "chore: refresh star counts"
+          git commit -m "chore: refresh stars and garden"
           git push

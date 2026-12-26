@@ -1,6 +1,8 @@
 """Build every SVG in assets/. Edit the CONFIG block, then: python tools/build.py
 
-Add --stars to refresh the star counts in tools/stars.json first (needs the gh CLI).
+Writes assets/*.svg and README.md. Every panel has a phone version (-m), and the two
+big scenes have a daytime version for GitHub's light theme (-day).
+Add --fetch to refresh tools/data.json (stars, contributions) first; needs the gh CLI.
 """
 import json
 import math
@@ -8,6 +10,7 @@ import subprocess
 import sys
 from pathlib import Path
 from random import Random
+from textwrap import wrap
 
 import art as A
 import sprites as S
@@ -54,12 +57,27 @@ TROPHIES = [  # cup colour, dark colour, title, detail
     ("s", "S", "TOP 27, ASCIS 2023", "ASEAN STUDENT SECURITY CONTEST"),
     ("c", "u", "DEEP LEARNING SPECIALIZATION", "DEEPLEARNING.AI, 5 COURSES, 2026"),
 ]
+LINKS = [  # label, url, icon, alt
+    ("LINKEDIN", "https://www.linkedin.com/in/khang-b%C3%B9i-qu%E1%BB%91c-082869249/", "letter", "LinkedIn profile"),
+    ("REPOS", "https://github.com/khangbuiquoc203?tab=repositories", "chest", "All repositories"),
+    ("PYPI", "https://pypi.org/project/vicecut/", "crate", "ViceCut on PyPI"),
+]
 # -----------------------------------------------------------------------
 OUT = Path(__file__).resolve().parent.parent / "assets"
-W, PAGE = 280, 5.0  # drawing width; seconds per dialog page
+WIDE, PHONE = 280, 180
+W, PAGE = WIDE, 5.0  # current drawing width; seconds per dialog page
 CYCLE = PAGE * len(DIALOG)
-WALL = ["#17132a", "#211c39", "#2d2747", "#3b3259", "#4f4168", "#6c546f", "#8f6d70", "#b98b70"]
-FLOOR = ["#141128", "#1c1834", "#262143", "#322b55", "#43396a", "#5a4d80", "#7a6892"]
+NIGHT = dict(
+    wall=["#17132a", "#211c39", "#2d2747", "#3b3259", "#4f4168", "#6c546f", "#8f6d70", "#b98b70"],
+    floor=["#141128", "#1c1834", "#262143", "#322b55", "#43396a", "#5a4d80", "#7a6892"],
+    sky=["#0b1033", "#111845", "#1a2459", "#263470", "#374a8c", "#5068a8"], hill="#1b1d4a", orb="#fff3dc", spot="#e0c99a",
+    cloud=("#8791c4", "#a6aed9"), beam="rgba(160,190,255,.07)", dust="#cfdcff", base=1.5)
+DAY = dict(
+    wall=["#4d4669", "#625a7c", "#7b7293", "#948aa7", "#ada2b7", "#c5b9c2", "#dacdc9", "#eee2d0"],
+    floor=["#5a5380", "#6d6590", "#837aa0", "#9a90b0", "#b2a7be", "#c9beca", "#ddd3d3"],
+    sky=["#4aa0e6", "#5fafec", "#78bef1", "#94cef5", "#b2ddf8", "#d2edfb"], hill="#6db06b", orb="#fff0a0", spot="#ffe27a",
+    cloud=("#e3f1fc", "#ffffff"), beam="rgba(255,238,170,.17)", dust="#fff6cf", base=2.9)
+WALL = NIGHT["wall"]
 
 
 def parchment(c, x, y, w, h):
@@ -77,8 +95,8 @@ def tag(c, s, x, y, col):
     return w
 
 
-def cv(draw, w=W, h=176):
-    c = Canvas(w, h)
+def cv(draw, w=None, h=176):
+    c = Canvas(w or W, h)
     draw(c)
     return c
 
@@ -180,19 +198,20 @@ def actor(sh, page, ox, oy, back, body, head, eye, shut, talk, front="", looks=(
     sh.put(sh.move(back + at(body).svg() + top + front, CYCLE, hop))
 
 
-def banner():
+def banner(th=NIGHT):
+    global WALL
+    WALL, FLOOR, day = th["wall"], th["floor"], th is DAY
     H, F = 176, 104
     sh, at = Sheet(W, H), lambda a, x, y: a.at(x, y, W, H)
     lamps = ((43, 52, 82, 5.2), (237, 52, 82, 5.2), (112, 100, 36, 2.2), (168, 100, 36, 2.2))
-    light = lambda x, y: 1.5 + sum(max(0, 1 - math.hypot(x - a, (y - b) * 1.1) / r) * k for a, b, r, k in lamps)
+    light = lambda x, y: th["base"] + (.45 if day else 1) * sum(max(0, 1 - math.hypot(x - a, (y - b) * 1.1) / r) * k for a, b, r, k in lamps)
     c = Canvas(W, H)
     bricks(c, 0, F, light)
-    sky = ["#0b1033", "#111845", "#1a2459", "#263470", "#374a8c", "#5068a8"]
     for wx in (78, 202):
-        window(c, wx, 42, 92, sky)
+        window(c, wx, 42, 92, th["sky"])
         for i in range(26):  # hills
             top = 82 + round(3 * math.sin(i * .35 + wx) + 2 * math.sin(i * .9))
-            c.rect(wx - 13 + i, top, 1, 92 - top, "#1b1d4a")
+            c.rect(wx - 13 + i, top, 1, 92 - top, th["hill"])
     for y in range(F, H):  # perspective floor
         z = 60 / (y - F + 26)
         for x in range(W):
@@ -210,26 +229,26 @@ def banner():
             c.rect(x - 5, y, 24, h, "k").rect(x - 4, y + 1, 22, h - 2, "#7d77a1").rect(x - 4, y + 1, 22, 2, "#b5add0")
     sh.put(c)
     # window life: moon, twinkling and shooting stars, drifting cloud, lattice
-    sh.put(cv(lambda c: disc(disc(disc(c, 207, 57, 11, "rgba(255,243,220,.10)"), 207, 57, 8.5, "rgba(255,243,220,.16)"), 207, 57, 6, "#fff3dc")
-              .rect(204, 55, 2, 2, "#e0c99a").rect(208, 58, 3, 2, "#e0c99a").rect(207, 53, 1, 1, "#e0c99a")))
+    sh.put(cv(lambda c: disc(disc(disc(c, 207, 57, 11, "rgba(255,243,220,.10)"), 207, 57, 8.5, "rgba(255,243,220,.16)"), 207, 57, 6, th["orb"])
+              .rect(204, 55, 2, 2, th["spot"]).rect(208, 58, 3, 2, th["spot"]).rect(207, 53, 1, 1, th["spot"])))
     rng = Random(4)
     for wx in (78, 202):
-        for i in range(8):
+        for i in range(0 if day else 8):
             s = cv(lambda c: c.rect(wx - 10 + rng.randrange(21), 47 + rng.randrange(28), 1, 1, "#ffffff"))
             sh.put(sh.pulse(s, 3, [1, .3, 1, .7], -i * .4))
     clip = '<clipPath id="{0}"><rect x="{1}" y="46" width="26" height="46"/></clipPath><g clip-path="url(#{0})">{2}</g>'
-    cloud = cv(lambda c: disc(disc(disc(c, 176, 63, 6, "#8791c4", 3), 182, 61, 5, "#a6aed9", 4), 188, 63, 6, "#8791c4", 3))
+    cloud = cv(lambda c: disc(disc(disc(c, 176, 63, 6, th["cloud"][0], 3), 182, 61, 5, th["cloud"][1], 4), 188, 63, 6, th["cloud"][0], 3))
     sh.put(clip.format("w1", 189, sh.move(cloud, 18, [(0, -8, 0), (18, 52, 0)], -6, "steps(60)")))
     meteor = cv(lambda c: [c.rect(68 + i, 48 + i // 2, 1, 1, f"rgba(255,255,255,{.15 + i * .12:.2f})") for i in range(8)])
     sh.put(clip.format("w0", 65, sh.move(meteor, 7, [(0, -14, -7, 0), (2, -14, -7, 1), (2.7, 26, 13, 1), (2.71, 26, 13, 0), (7, 26, 13, 0)], 0, "linear")))
     sh.put(cv(lambda c: [c.rect(wx - 1, 42, 2, 50, "k").rect(wx - 13, 64, 26, 2, "k").rect(wx - 13, 78, 26, 1, "k") for wx in (78, 202)]))
     # moonbeams with drifting dust
-    beam = A.Art(W, H).poly([(65, 50), (91, 46), (146, 150), (92, 150)], "rgba(160,190,255,.07)")
-    beam2 = A.Art(W, H).poly([(189, 46), (215, 50), (188, 150), (134, 150)], "rgba(160,190,255,.07)")
+    beam = A.Art(W, H).poly([(65, 50), (91, 46), (146, 150), (92, 150)], th["beam"])
+    beam2 = A.Art(W, H).poly([(189, 46), (215, 50), (188, 150), (134, 150)], th["beam"])
     sh.put(sh.pulse(beam.svg() + beam2.svg(), 5, [1, .8, .6, .8]))
     for i in range(16):
         x, y = rng.choice([80, 170]) + rng.randrange(32), 70 + rng.randrange(60)
-        sh.put(sh.move(cv(lambda c: c.rect(x, y, 1, 1, "#cfdcff")), 7, [(0, 0, 0, 0), (2, 3, -4, .8), (5, -2, -10, .6), (7, 2, -15, 0)], -i * .45, "steps(6)"))
+        sh.put(sh.move(cv(lambda c: c.rect(x, y, 1, 1, th["dust"])), 7, [(0, 0, 0, 0), (2, 3, -4, .8), (5, -2, -10, .6), (7, 2, -15, 0)], -i * .45, "steps(6)"))
     for x, ramp in ((3, A.RED), (251, A.BLUE)):
         sh.put(sh.frames([cv(lambda c: A.Art.paste(c, A.pennant(i, 8, ramp), x, 40)) for i in range(8)], 1.6, x * .01))
     torch(sh, 43, 52, 1), torch(sh, 237, 52, 4)
@@ -322,7 +341,9 @@ def banner():
     typed(sh, 49, 150)
     arrow = cv(lambda c: c.rect(229, 166, 5, 1, "r").rect(230, 167, 3, 1, "r").rect(231, 168, 1, 1, "r"))
     sh.put(sh.move(arrow, .8, [(0, 0, 0), (.4, 0, 1)]))
-    return sh.render("Khang Q. Bui, AI Engineer: a cat king, a dog knight and a cat mage in a pixel castle")
+    WALL = NIGHT["wall"]
+    title = "Khang Q. Bui, AI Engineer: a cat king, a dog knight and a cat mage in a pixel castle"
+    return sh.render(title), sh.render(title, view=(38, 204))
 
 
 def shine(sh, x, y, w, h, dur, cid, d=0.0):
@@ -348,13 +369,14 @@ def sign(label):
     c.rect(1, 17, W - 2, 1, "N")
     for x in (5, W - 8):
         c.rect(x, 8, 3, 3, "s").rect(x + 1, 9, 1, 1, "k")
-    w = text_w(label)
-    c.rect(140 - w // 2 - 4, 5, w + 8, 11, "n")
-    c.ctext(label, 140, 7, "w", shadow="k")
+    w, mid = text_w(label), W // 2
+    c.rect(mid - w // 2 - 4, 5, w + 8, 11, "n")
+    c.ctext(label, mid, 7, "w", shadow="k")
     sh.put(c)
+    n = min(4, (mid - w // 2 - 20) // 15)
     for s in (-1, 1):  # paw prints walk towards the title
-        for i in range(4):
-            x = 140 + s * (w // 2 + 58 - i * 15) - 3
+        for i in range(n):
+            x = mid + s * (w // 2 + 13 + (n - 1 - i) * 15) - 3
             up = 5 if i % 2 else 9
             sh.put(cv(lambda c: c.sprite(S.PAW, x, up, {"k": "N"}), h=H))
             sh.put(sh.win(cv(lambda c: c.sprite(S.PAW, x, up, {"k": "y"}), h=H), 4, [(.3 + i * .35, 3.2 + i * .1)], base=True))
@@ -363,21 +385,32 @@ def sign(label):
 
 
 def status():
-    H = 92
+    phone = W == PHONE
+    H = 141 if phone else 92
     sh, c = Sheet(W, H), Canvas(W, H)
     parchment(c, 0, 0, W, H)
     c.rect(9, 9, 48, 52, "k").rect(10, 10, 46, 50, "Y").rect(10, 10, 46, 1, A.GOLD[0]).rect(12, 12, 42, 46, A.PURPLE[3])
-    for i, (k, v) in enumerate(INFO):
-        c.text(k, 66, 12 + i * 13, "r").text(v, 102, 12 + i * 13, "N").rect(66, 21 + i * 13, 118, 1, "T")
-    c.rect(192, 9, 1, 72, "T").text("BUFFS", 200, 12, "r").text("DEBUFF", 200, 64, "V").text("CAT ON KEYS", 200, 74, "N")
-    for i, b in enumerate(BUFFS):
-        c.text(b, 211, 24 + i * 13, "N")
-    for i, (k, label, val, col) in enumerate(BARS):
-        x = 9 + i * 61
-        c.text(k, x, 66, "N").rect(x + 14, 65, 42, 9, "k").rect(x + 15, 66, 40, 7, "T").text(label, x, 77, "n")
+    if phone:
+        for i, (k, v) in enumerate(INFO):
+            c.text(v, 66, 12 + i * 13, "r" if i == 0 else "N").rect(66, 21 + i * 13, 104, 1, "T")
+        c.rect(9, 104, 162, 1, "T").text("DEBUFF:", 9, 124, "V").text("CAT ON KEYS", 55, 124, "N")
+        bars = [(9, 66 + i * 12, 76, 66 + i * 12) for i in range(3)]
+        hearts = [(9, 110), (92, 110), (0, 0)]
+    else:
+        for i, (k, v) in enumerate(INFO):
+            c.text(k, 66, 12 + i * 13, "r").text(v, 102, 12 + i * 13, "N").rect(66, 21 + i * 13, 118, 1, "T")
+        c.rect(192, 9, 1, 72, "T").text("BUFFS", 200, 12, "r").text("DEBUFF", 200, 64, "V").text("CAT ON KEYS", 200, 74, "N")
+        bars = [(9 + i * 61, 66, 9 + i * 61, 77) for i in range(3)]
+        hearts = [(200, 24 + i * 13) for i in range(3)]
+    for b, (x, y) in zip(BUFFS, hearts):
+        if x:
+            c.text(b, x + 11, y, "N")
+    for (k, label, val, col), (x, y, lx, ly) in zip(BARS, bars):
+        c.text(k, x, y, "N").rect(x + 14, y - 1, 42, 9, "k").rect(x + 15, y, 40, 7, "T").text(label, lx, ly, "n")
     sh.put(c)
-    for i in range(len(BUFFS)):
-        sh.put(sh.move(cv(lambda c: c.sprite(S.HEART, 200, 24 + i * 13), h=H), 1.2, [(0, 0, 0), (.15, 0, -1), (.3, 0, 0), (.45, 0, -1), (.6, 0, 0)], i * .2))
+    for i, (x, y) in enumerate(hearts):
+        if x:
+            sh.put(sh.move(cv(lambda c: c.sprite(S.HEART, x, y), h=H), 1.2, [(0, 0, 0), (.15, 0, -1), (.3, 0, 0), (.45, 0, -1), (.6, 0, 0)], i * .2))
     # portrait: turning sun rays, waving tail, living eyes
     def rays(k):
         a = A.Art(W, H)
@@ -393,36 +426,39 @@ def status():
     pic += sh.move(at(K["head"]).svg() + face, 1.8, [(0, 0, 0), (.9, 0, 1)])
     sh.put(f'<clipPath id="p"><rect x="12" y="12" width="42" height="46"/></clipPath><g clip-path="url(#p)">{pic}</g>')
     ramps = {"r": A.RED, "u": A.BLUE, "y": A.GOLD}
-    for i, (_, _, val, col) in enumerate(BARS):
-        x, n, r = 24 + i * 61, round(val / 100 * 40), ramps[col]
-        fill = cv(lambda c: c.rect(x, 66, n, 7, r[1]).rect(x, 66, n, 2, r[0]).rect(x, 71, n, 2, r[2]), h=H).svg()
-        fill += cv(lambda c: [c.rect(x + j, 66, 1, 7, r[3]) for j in range(4, n, 5)], h=H).svg()
+    for i, ((_, _, val, col), (x, y, *_)) in enumerate(zip(BARS, bars)):
+        x, n, r = x + 15, round(val / 100 * 40), ramps[col]
+        fill = cv(lambda c: c.rect(x, y, n, 7, r[1]).rect(x, y, n, 2, r[0]).rect(x, y + 5, n, 2, r[2]), h=H).svg()
+        fill += cv(lambda c: [c.rect(x + j, y, 1, 7, r[3]) for j in range(4, n, 5)], h=H).svg()
         grow = sh._cls(f"0%{{width:0}}12%,to{{width:{n}px}}", 9, "steps(12)")
-        sh.put(f'<clipPath id="h{i}"><rect x="{x}" y="66" height="7" width="{n}" class="{grow}" style="--d:{i*.25}s"/></clipPath><g clip-path="url(#h{i})">{fill}</g>')
-        sh.put(shine(sh, x, 66, n, 7, 4.5, f"g{i}", 1.6 + i * .3))
+        sh.put(f'<clipPath id="h{i}"><rect x="{x}" y="{y}" height="7" width="{n}" class="{grow}" style="--d:{i*.25}s"/></clipPath><g clip-path="url(#h{i})">{fill}</g>')
+        sh.put(shine(sh, x, y, n, 7, 4.5, f"g{i}", 1.6 + i * .3))
     return sh.render("Character status")
 
 
 def inventory():
-    H = 95
+    phone = W == PHONE
+    bw, bh = (W, 62) if phone else (90, 95)
+    H = 3 * 66 - 4 if phone else 95
     sh, top = Sheet(W, H), Canvas(W, H)
     for i, (head, sub, icon, items) in enumerate(GEAR):
-        x = i * 95
-        sh.put(cv(lambda c: parchment(c, x, 0, 90, H), h=H))
-        bar = cv(lambda c: c.rect(x + 6, 32, 78, 11, "#eac57c"), h=H).svg()
-        n = len(items)
-        sh.put(sh.move(bar, 2 * n, [(2 * j, 0, 13 * j) for j in range(n)], -i))
-        top.text(head, x + 26, 8, "r").text(sub, x + 26, 18, "n").rect(x + 8, 28, 74, 1, "T")
+        x, y = (0, i * 66) if phone else (i * 95, 0)
+        sh.put(cv(lambda c: parchment(c, x, y, bw, bh), h=H))
+        cell = [(j % 2 * 82, j // 2 * 13) if phone else (0, j * 13) for j in range(len(items))]
+        bar = cv(lambda c: c.rect(x + 6, y + 32, 80 if phone else 78, 11, "#eac57c"), h=H)
+        sh.put(sh.move(bar, 2 * len(items), [(2 * j, *cell[j]) for j in range(len(items))], -i))
+        top.text(head, x + 26, y + 8, "r").text(sub, x + 26, y + 18, "n").rect(x + 8, y + 28, bw - 16, 1, "T")
         for j, it in enumerate(items):
-            y, col = 34 + j * 13, "uevyrc"[(i * 4 + j) % 6]
-            top.rect(x + 8, y - 1, 9, 9, "k").rect(x + 9, y, 7, 7, col).rect(x + 9, y, 7, 2, "w").text(it, x + 21, y, "N")
-        sh.put(sh.move(cv(lambda c: c.sprite(getattr(S, icon), x + 8, 9), h=H), 1.6, [(0, 0, 0), (.4, 0, -1), (.8, 0, -2), (1.2, 0, -1)], -i * .5))
+            ix, iy, col = x + 8 + cell[j][0], y + 34 + cell[j][1], "uevyrc"[(i * 4 + j) % 6]
+            top.rect(ix, iy - 1, 9, 9, "k").rect(ix + 1, iy, 7, 7, col).rect(ix + 1, iy, 7, 2, "w").text(it, ix + 13, iy, "N")
+        sh.put(sh.move(cv(lambda c: c.sprite(getattr(S, icon), x + 8, y + 9), h=H), 1.6, [(0, 0, 0), (.4, 0, -1), (.8, 0, -2), (1.2, 0, -1)], -i * .5))
         for k, (dx, dy) in enumerate(((19, 9), (11, 19), (18, 14))):
             for q, size in enumerate((1, 2, 1)):
-                sh.put(sh.win(A.sparkle(size).at(x + dx - 5, dy - 5, W, H), 4.5, [(k * 1.5 + q * .12, k * 1.5 + q * .12 + .12)], -i * .7))
-    for k in range(4):  # potion bubbles
-        b = cv(lambda c: c.rect(190 + 11 + k * 2, 8, 1 + k % 2, 1 + k % 2, "#d9a8ff"), h=H)
-        sh.put(sh.move(b, 2, [(0, 0, 2, 0), (.4, 0, 0, 1), (2, (-2, 1, -1, 2)[k], -6, 0)], -k * .5, "steps(4)"))
+                sh.put(sh.win(A.sparkle(size).at(x + dx - 5, y + dy - 5, W, H), 4.5, [(k * 1.5 + q * .12, k * 1.5 + q * .12 + .12)], -i * .7))
+        if icon == "POTION":
+            for k in range(4):
+                b = cv(lambda c: c.rect(x + 11 + k * 2, y + 8, 1 + k % 2, 1 + k % 2, "#d9a8ff"), h=H)
+                sh.put(sh.move(b, 2, [(0, 0, 2, 0), (.4, 0, 0, 1), (2, (-2, 1, -1, 2)[k], -6, 0)], -k * .5, "steps(4)"))
     sh.put(top)
     return sh.render("Inventory: languages and tools")
 
@@ -492,75 +528,101 @@ def icon_tree(sh, x, y, H):
 
 
 def quest(kind, col, name, lines, icon, chips, stars):
-    H = 64 if chips else 50
+    phone = W == PHONE
+    if phone:
+        lines = wrap(" ".join(lines), 27)
+    H = 50 + 10 * len(lines) + (34 if chips else 4) if phone else 64 if chips else 50
     sh, c = Sheet(W, H), Canvas(W, H)
     parchment(c, 0, 0, W, H)
     c.rect(8, 8, 34, 34, "k").rect(9, 9, 32, 32, "Y")
-    w = tag(c, kind, 49, 7, col)
-    c.text(name, 49 + w + 6, 9, "N")
+    w = tag(c, kind, 49, 9 if phone else 7, col)
+    c.text(name, *((49, 26) if phone else (49 + w + 6, 9)), "N")
+    tx, ty = (9, 48) if phone else (49, 23)
     for j, s in enumerate(lines):
-        c.text(s, 49, 23 + j * 10, "n")
-    x, late = 49, []
+        c.text(s, tx, ty + j * 10, "n")
+    x, y, late = tx, ty + 10 * len(lines) + 1, []
     if chips:  # featured card: big star chip under the description
         label = f"{stars} STARS"
         w = text_w(label) + 19
-        c.rect(49, 44, w, 13, "k").rect(50, 45, w - 2, 11, "y").rect(50, 45, w - 2, 1, "w").rect(50, 54, w - 2, 2, "Y")
-        c.sprite(S.STAR, 53, 47).text(label, 63, 47, "N")
-        late.append(shine(sh, 50, 45, w - 2, 11, 3.6, "chip"))
-        for i, (sx, sy) in enumerate(((50, 45), (49 + w, 47), (53 + w // 2, 57), (56, 47))):
+        c.rect(x, y, w, 13, "k").rect(x + 1, y + 1, w - 2, 11, "y").rect(x + 1, y + 1, w - 2, 1, "w").rect(x + 1, y + 10, w - 2, 2, "Y")
+        c.sprite(S.STAR, x + 4, y + 3).text(label, x + 14, y + 3, "N")
+        late.append(shine(sh, x + 1, y + 1, w - 2, 11, 3.6, "chip"))
+        for i, (sx, sy) in enumerate(((x + 1, y + 1), (x + w, y + 3), (x + 4 + w // 2, y + 13), (x + 7, y + 3))):
             for q, size in enumerate((1, 2, 3, 2, 1)):
                 late.append(sh.win(A.sparkle(size, "#ffffff" if i % 2 else "#fff4ab").at(sx - 5, sy - 5, W, H), 3.6, [(i * .9 + q * .1, i * .9 + q * .1 + .1)]))
         x += w + 6
         for chip in chips:
-            x += tag(c, chip, x, 45, "V") + 5
+            if x + text_w(chip) + 8 > W - 8:
+                x, y = tx, y + 15
+            x += tag(c, chip, x, y + 1, "V") + 5
     elif stars:
-        c.sprite(S.STAR, 247, 8).text(str(stars), 257, 8, "N")
-        late += [sh.win(A.sparkle(s).at(248, 4, W, H), 3, [(q * .1, q * .1 + .1)]) for q, s in enumerate((1, 2, 1))]
+        sx, sy = (W - 33, 28) if phone else (247, 8)
+        c.sprite(S.STAR, sx, sy).text(str(stars), sx + 10, sy, "N")
+        late += [sh.win(A.sparkle(s).at(sx + 1, sy - 4, W, H), 3, [(q * .1, q * .1 + .1)]) for q, s in enumerate((1, 2, 1))]
     sh.put(c)
     {"PALM": icon_palm, "SERVER": icon_server, "TREE": icon_tree}[icon](sh, 9, 9, H)
-    btn = cv(lambda c: c.rect(242, 19, 28, 13, "k").rect(243, 20, 26, 11, "r").rect(243, 20, 26, 1, "p").rect(243, 29, 26, 2, "R").text("GO", 246, 22, "w"), h=H)
-    sh.put(btn, sh.move(cv(lambda c: c.text(">", 261, 22, "y"), h=H), .9, [(0, 0, 0), (.3, 1, 0), (.6, 2, 0)]), *late)
+    gx, gy = W - 38, 8 if phone else 19
+    btn = cv(lambda c: c.rect(gx, gy, 28, 13, "k").rect(gx + 1, gy + 1, 26, 11, "r").rect(gx + 1, gy + 1, 26, 1, "p").rect(gx + 1, gy + 10, 26, 2, "R").text("GO", gx + 4, gy + 3, "w"), h=H)
+    sh.put(btn, sh.move(cv(lambda c: c.text(">", gx + 19, gy + 3, "y"), h=H), .9, [(0, 0, 0), (.3, 1, 0), (.6, 2, 0)]), *late)
     return sh.render(f"{kind.title()}: {name.title()}")
 
 
 def career():
-    H = 14 + 24 * len(CAREER)
+    phone, n = W == PHONE, len(CAREER)
+    rows, y = [], 10  # (y, lines) with lines = (text, x, colour)
+    for years, title, place, col in CAREER:
+        if phone:
+            lines = [(years, 24, "r" if col == "r" else "u")] + [(t, 24, "N") for t in wrap(title, 24)] + [(t, 24, "b") for t in wrap(place, 24)]
+        else:
+            lines = [(title, 86, "N"), (place, 86, "b")]
+        rows.append((y, lines))
+        y += 10 * len(lines) + 4
+    H, nx = y + 4, 11 if phone else 72
     sh, c = Sheet(W, H), Canvas(W, H)
     parchment(c, 0, 0, W, H)
-    n = len(CAREER)
-    c.rect(71, 14, 4, 24 * (n - 1), "N").rect(72, 14, 2, 24 * (n - 1), "b")
-    for i, (years, title, place, col) in enumerate(CAREER):
-        y = 10 + i * 24
-        c.text(years, 10, y, "n").rect(69, y, 8, 8, "k").rect(70, y + 1, 6, 6, col).rect(70, y + 1, 2, 2, "w")
-        c.text(title, 86, y, "N").text(place, 86, y + 10, "b")
+    ys = [r[0] for r in rows]
+    c.rect(nx - 1, 14, 4, ys[-1] - 10, "N").rect(nx, 14, 2, ys[-1] - 10, "b")
+    for i, ((y, lines), (years, *_, col)) in enumerate(zip(rows, CAREER)):
+        if not phone:
+            c.text(years, 10, y, "n")
+        c.rect(nx - 3, y, 8, 8, "k").rect(nx - 2, y + 1, 6, 6, col).rect(nx - 2, y + 1, 2, 2, "w")
+        for j, (t, x, tc) in enumerate(lines):
+            c.text(t, x, y + j * 10, tc)
         if i:
-            c.rect(86, y - 4, 182, 1, "T")
+            c.rect(lines[0][1], y - 4, W - 12 - lines[0][1], 1, "T")
     sh.put(c)
-    dur = n * 1.0  # a spark climbs from the oldest entry to today and lights each node
-    spark = cv(lambda c: c.rect(72, 12 + 24 * (n - 1), 2, 5, "y").rect(72, 12 + 24 * (n - 1), 2, 2, "w"), h=H)
-    sh.put(sh.move(spark, dur + 1, [(0, 0, 0, 1), (dur - .6, 0, -24 * (n - 1), 1), (dur - .5, 0, -24 * (n - 1), 0), (dur + 1, 0, -24 * (n - 1), 0)], 0, "steps(24)"))
-    for i in range(n):
-        t = (n - 1 - i) * (dur - .6) / (n - 1)
-        lit = cv(lambda c: c.rect(68, 9 + i * 24, 10, 1, "y").rect(68, 18 + i * 24, 10, 1, "y").rect(67, 10 + i * 24, 1, 8, "y").rect(78, 10 + i * 24, 1, 8, "y").rect(70, 11 + i * 24, 6, 6, A.GOLD[0]), h=H)
+    dur, last = n * 1.0, ys[-1]  # a spark climbs from the oldest entry to today and lights each node
+    up = 10 - last
+    spark = cv(lambda c: c.rect(nx, last + 2, 2, 5, "y").rect(nx, last + 2, 2, 2, "w"), h=H)
+    sh.put(sh.move(spark, dur + 1, [(0, 0, 0, 1), (dur - .6, 0, up, 1), (dur - .5, 0, up, 0), (dur + 1, 0, up, 0)], 0, "steps(24)"))
+    for i, y in enumerate(ys):
+        t = (last - y) * (dur - .6) / (last - 10)
+        lit = cv(lambda c: c.rect(nx - 4, y - 1, 10, 1, "y").rect(nx - 4, y + 8, 10, 1, "y").rect(nx - 5, y, 1, 8, "y").rect(nx + 6, y, 1, 8, "y").rect(nx - 2, y + 1, 6, 6, A.GOLD[0]), h=H)
         sh.put(sh.win(lit, dur + 1, [(t, t + (1.6 if i == 0 else .5))]))
-    cat = sh.frames([cv(lambda c: c.sprite(f, 246, 6), h=H) for f in S.CAT_WALK], .5)
+    cat = sh.frames([cv(lambda c: c.sprite(f, W - 34, 4 if phone else 6), h=H) for f in S.CAT_WALK], .5)
     sh.put(sh.move(cat, 1, [(0, 0, 0), (.25, 0, -1), (.5, 0, 0), (.75, 0, -1)]))
     return sh.render("Career and education timeline")
 
 
 def trophies():
-    n, H = len(TROPHIES), 14 + 23 * len(TROPHIES)
+    n, fit = len(TROPHIES), (W - 44) // 6
+    rows, y = [], 10
+    for col, dark, title, detail in TROPHIES:
+        lines = [(t, "r") for t in wrap(title, fit)] + [(t, "n") for t in wrap(detail, fit)]
+        rows.append((y, lines))
+        y += 10 * len(lines) + 3
+    H = y + 4
     sh, c = Sheet(W, H), Canvas(W, H)
     parchment(c, 0, 0, W, H)
-    for i, (col, dark, title, detail) in enumerate(TROPHIES):
-        y = 10 + i * 23
-        c.text(title, 36, y, "r").text(detail, 36, y + 10, "n")
+    for i, (y, lines) in enumerate(rows):
+        for j, (t, tc) in enumerate(lines):
+            c.text(t, 36, y + j * 10, tc)
         if i:
-            c.rect(36, y - 4, 232, 1, "T")
+            c.rect(36, y - 4, W - 48, 1, "T")
     sh.put(c)
     dur = n * 1.1
-    for i, (col, dark, *_) in enumerate(TROPHIES):
-        y, t = 9 + i * 23, i * 1.1
+    for i, ((col, dark, *_), (y, _)) in enumerate(zip(TROPHIES, rows)):
+        y, t = y - 1, i * 1.1
         def rays(k):
             a = A.Art(W, H)
             for q in range(8):
@@ -576,21 +638,107 @@ def trophies():
     return sh.render("Trophies and certificates")
 
 
-def footer():
-    H, G = 100, 84
-    sh, c = Sheet(W, H), Canvas(W, H)
-    for y in range(H):
-        c.rect(0, y, W, 1, ["#0b0f2e", "#10163c", "#161e4c", "#1f2a60", "#2b3a78", "#3c5092", "#5268a8"][min(6, y * 7 // G)])
-    rng = Random(9)
+def link_button(label, icon):
+    phone = W == PHONE
+    bw, H = (58, 46) if phone else (90, 32)
+    sh, c = Sheet(bw, H), Canvas(bw, H)
+    parchment(c, 0, 0, bw, H)
+    ix, iy = (bw // 2 - 10, 7) if phone else (8, 7)
+    c.text(label, bw // 2 - text_w(label) // 2 if phone else 33, 32 if phone else 12, "N")
     sh.put(c)
-    for i in range(46):
-        s = cv(lambda c: c.rect(rng.randrange(W), rng.randrange(48), 1, 1, rng.choice(["#ffffff", "#cfdcff", "#fff3dc"])), h=H)
-        sh.put(sh.pulse(s, 3.2, [1, .8, .2, .8], -rng.random() * 3) if i % 2 else s)
-    sh.put(cv(lambda c: disc(disc(disc(c, 250, 18, 19, "rgba(255,243,220,.07)"), 250, 18, 14, "rgba(255,243,220,.10)"), 250, 18, 9, "#fff3dc")
-              .rect(245, 14, 3, 3, "#e0c99a").rect(251, 19, 4, 3, "#e0c99a").rect(250, 11, 2, 2, "#e0c99a").rect(246, 22, 2, 1, "#e0c99a"), h=H))
-    meteor = cv(lambda c: [c.rect(i, i // 2, 1, 1, f"rgba(255,255,255,{.1 + i * .06:.2f})") for i in range(15)], h=H)
-    sh.put(sh.move(meteor, 9, [(0, 110, 0, 0), (3, 110, 0, 1), (3.8, 190, 40, 0), (9, 190, 40, 0)], 0, "linear"))
-    # fireworks, one of them shaped like a paw
+    P = lambda f: cv(f, bw, H)
+    if icon == "letter":
+        env = P(lambda c: c.rect(ix, iy + 3, 20, 14, "k").rect(ix + 1, iy + 4, 18, 12, "w").rect(ix + 1, iy + 14, 18, 2, "T"))
+        flap = P(lambda c: [c.rect(ix + 1 + i, iy + 4 + i * 3 // 4, 1, 1, "n").rect(ix + 18 - i, iy + 4 + i * 3 // 4, 1, 1, "n") for i in range(9)])
+        seal = P(lambda c: c.rect(ix + 8, iy + 9, 4, 4, "r").rect(ix + 8, iy + 9, 2, 1, "p"))
+        sh.put(sh.move(env.svg() + flap.svg() + seal.svg(), 1.6, [(0, 0, 0), (.4, 0, -1), (.8, 0, -2), (1.2, 0, -1)]))
+    elif icon == "chest":
+        body = P(lambda c: c.rect(ix, iy + 8, 20, 10, "k").rect(ix + 1, iy + 9, 18, 8, "b").rect(ix + 1, iy + 15, 18, 2, "B").rect(ix + 3, iy + 9, 2, 8, "Y").rect(ix + 15, iy + 9, 2, 8, "Y").rect(ix + 8, iy + 8, 4, 5, "k").rect(ix + 9, iy + 9, 2, 3, "y"))
+        lid = lambda up: P(lambda c: c.rect(ix, iy + 2 - up, 20, 7, "k").rect(ix + 1, iy + 3 - up, 18, 5, "b").rect(ix + 1, iy + 3 - up, 18, 1, "#d69355").rect(ix + 3, iy + 3 - up, 2, 5, "Y").rect(ix + 15, iy + 3 - up, 2, 5, "Y"))
+        loot = P(lambda c: c.rect(ix + 1, iy + 5, 18, 4, "k").rect(ix + 2, iy + 6, 16, 3, "y").rect(ix + 4, iy + 5, 3, 2, A.GOLD[0]).rect(ix + 11, iy + 5, 3, 2, "c"))
+        sh.put(body, sh.win(lid(0), 3, [(0, 1.4), (2.8, 3)], base=True), sh.win(loot.svg() + lid(4).svg(), 3, [(1.4, 2.8)]))
+        for i, (dx, t) in enumerate(((5, 1.5), (13, 1.8), (9, 2.1))):
+            for q, size in enumerate((1, 2, 1)):
+                sh.put(sh.win(A.sparkle(size, "#fff4ab").at(ix + dx - 5, iy - 2, bw, H), 3, [(t + q * .1, t + q * .1 + .1)]))
+    else:
+        box = P(lambda c: c.rect(ix + 1, iy + 3, 18, 15, "k").rect(ix + 2, iy + 4, 16, 13, "#d69355").rect(ix + 2, iy + 14, 16, 3, "b").rect(ix + 8, iy + 4, 4, 13, "u").rect(ix + 8, iy + 4, 2, 13, A.BLUE[0]).rect(ix + 2, iy + 8, 16, 1, "B"))
+        sh.put(sh.move(box, 2.4, [(0, 0, 0), (1.2, -1, 0), (1.3, 1, 0), (1.4, -1, 0), (1.5, 1, 0), (1.6, 0, 0)]))
+        ears = P(lambda c: c.sprite(["kk......kk", "kok....kok", "kookkkkook", "kooooooook", "kokooookok", "koooppoook"], ix + 5, iy - 2))
+        sh.put(sh.win(ears, 2.4, [(1.7, 2.3)]))
+    sh.put(shine(sh, 3, 3, bw - 6, H - 6, 6, "b"))
+    return sh.render(label.title())
+
+
+def garden(total, days):
+    """A flower bed grown from real data: one flower per recent day with contributions."""
+    H, G = 112, 58
+    sh, c = Sheet(W, H), Canvas(W, H)
+    sky = ["#35275f", "#5a3878", "#8a4c8c", "#bd6488", "#e88580", "#ffad7a", "#ffd193"]
+    for y in range(G):
+        c.rect(0, y, W, 1, sky[min(6, y * 7 // G)])
+    sun = W - 50
+    disc(disc(disc(c, sun, 46, 24, "#f79a7c"), sun, 46, 18, "#ffc08a"), sun, 46, 12, "#fff0b0")
+    for x in range(W):  # hills
+        t = round(46 + 4 * math.sin(x * .04 + .6) + 2 * math.sin(x * .13))
+        c.rect(x, t, 1, G - t + 4, "#7a4676")
+    for x, w, h in ((14, 10, 26), (24, 18, 16), (42, 8, 32), (50, 16, 18), (66, 10, 27)):  # far castle
+        c.rect(x, 52 - h, w, h + 6, "#5c3468")
+        for i in range(x, x + w, 4):
+            c.rect(i, 50 - h, 2, 2, "#5c3468")
+    rng = Random(3)
+    for x in range(W):  # hedge
+        t = 52 + round(1.5 * math.sin(x * .5) + rng.random() * 1.5)
+        c.rect(x, t, 1, 8, "#2f6b4a").rect(x, t, 1, 1, "#58a35e")
+    c.rect(0, G + 1, W, H - G - 1, "#4f9a55")
+    for _ in range(W):
+        x, y = rng.randrange(W), rng.randrange(G + 2, H)
+        c.rect(x, y, 1, 2, rng.choice(["#6dbb62", "#3f8450"]))
+    for y in (77, 97):  # soil beds
+        c.rect(6, y, W - 12, 6, "#3b2416").rect(7, y, W - 14, 5, "#6b4229").rect(7, y, W - 14, 1, "#8a5a3a")
+    c.rect(0, 107, W, 5, "#c9a878").rect(0, 107, W, 1, "#e6cca0")
+    sh.put(c)
+    cloud = cv(lambda c: disc(disc(disc(c, 0, 20, 14, "rgba(255,214,200,.45)", 3), 12, 17, 9, "rgba(255,226,210,.55)", 3), 24, 20, 12, "rgba(255,214,200,.45)", 3), 60, H)
+    sh.put(sh.move(cloud, 50, [(0, -40, 0), (50, W + 20, 0)], -18, "linear"), sh.move(cloud, 38, [(0, -40, 14), (38, W + 20, 14)], -2, "linear"))
+    per = (W - 24) // 12
+    recent = days[-2 * per:]
+    n, tones = len(recent), (("#ff8fb8", "#ffd0e2"), ("#ffd34d", "#fff4ab"), ("#ff7a5c", "#ffc2a8"), ("#b98af5", "#e6d2ff"), ("#ffffff", "#ffe9a8"))
+    def flower(x, y, level, tone, lean):
+        a, h = A.Art(W, H), 6 + level * 2
+        for j in range(h):
+            a.rect(x + (lean if j > h // 2 else 0), y - j, 1, 1, "#2f7a45")
+        a.rect(x + 1, y - 3, 3, 2, "#58b05e").rect(x - 3, y - 4, 3, 2, "#58b05e")
+        fx, fy, (main, lite) = x + lean, y - h, tone
+        if level == 2:  # tulip
+            a.rect(fx - 3, fy - 3, 7, 6, main).rect(fx - 2, fy + 3, 5, 1, main).rect(fx - 1, fy - 3, 1, 2, "#2f6b4a").rect(fx + 1, fy - 3, 1, 2, "#2f6b4a").rect(fx - 3, fy - 2, 1, 4, lite)
+        else:  # daisy, growing with the number of commits
+            n = {1: 2, 3: 3, 4: 4}[level]
+            a.rect(fx - n, fy - 1, 2 * n + 1, 3, main).rect(fx - 1, fy - n, 3, 2 * n + 1, main).rect(fx - n + 1, fy - n + 1, 2 * n - 1, 2 * n - 1, main)
+            a.rect(fx - 1, fy - n, 1, 1, lite).rect(fx - n, fy - 1, 1, 1, lite)
+            k = 2 if level == 4 else 1
+            a.rect(fx - k, fy - k, 2 * k + 1, 2 * k + 1, "#7a3f1a" if level == 4 or main == "#ffd34d" else "#ffd34d").rect(fx - k, fy - k, 1, 1, "#b8713a" if level == 4 or main == "#ffd34d" else "#fff4ab")
+        return a
+    for i, (_, level) in enumerate(recent):
+        row, k = divmod(i, per) if n > per else (1, i)
+        count = min(per, n - row * per) if n > per else n
+        x = round(W / 2 + (k - (count - 1) / 2) * 12)
+        tone = tones[(i * 7 + level) % 5] if level < 4 else tones[1]
+        sh.put(sh.frames([flower(x, 78 + row * 20, level, tone, q) for q in (0, 1, 0, -1)], 2.4, -i * .17))
+        if i == n - 1:  # the latest day sparkles
+            sh.put(*[sh.win(A.sparkle(z).at(x - 2, 78 + row * 20 - 14 - level * 2, W, H), 2, [(q * .12, q * .12 + .12)]) for q, z in enumerate((1, 2, 4, 2, 1))])
+    for i, (x, y, swap) in enumerate(((40, 44, None), (W - 70, 40, {"c": "p", "v": "r"}), (W // 2, 50, {"c": "y", "v": "f"}))):
+        fly = sh.frames([cv(lambda c: c.sprite(f, x, y, swap), h=H) for f in S.BUTTERFLY], .3)
+        sh.put(sh.move(fly, 6, [(k * .5, round(16 * math.sin(k * math.pi / 6)), round(6 * math.sin(k * math.pi / 3 + i))) for k in range(12)], -i * 1.7))
+    dog = sh.frames([cv(lambda c: c.sprite(f, 0, 97), 30, H) for f in S.DOG_WALK], .4)
+    sh.put(sh.move(dog, 20, [(0, -30, 0), (20, W + 6, 0)], -8, "linear"))
+    text = [f"{total} CONTRIBUTIONS IN A YEAR", f"LAST {n} CODING DAYS" + ("" if W == PHONE else " IN BLOOM")]
+    bw = min(W - 4, max(map(text_w, text)) + 14)
+    x0 = W // 2 - bw // 2
+    sh.put(cv(lambda c: [parchment(c, x0, 4, bw, 29)] + [c.ctext(t, W // 2, 9 + j * 11, "rN"[j]) for j, t in enumerate(text)], h=H))
+    return sh.render(f"{total} contributions in the last year; each flower is one of the last {n} days with commits")
+
+
+def fireworks(sh, H):
+    """Four bursts per cycle, one of them shaped like a paw."""
     pad = [(math.cos(a / 10 * 2 * math.pi) * .5, .35 + math.sin(a / 10 * 2 * math.pi) * .4) for a in range(10)] + [(0, .35), (-.22, .4), (.22, .4), (0, .1)]
     toes = [(tx + math.cos(a * 1.57) * .17, ty + math.sin(a * 1.57) * .22) for tx, ty in ((-.8, -.2), (-.3, -.72), (.3, -.72), (.8, -.2)) for a in range(5)]
     ball = [(math.cos(a * math.pi / 8) * r, math.sin(a * math.pi / 8) * r) for a in range(16) for r in ((1, .82) if a % 2 else (1, .6, .3))]
@@ -601,17 +749,53 @@ def footer():
         for i, k in enumerate((.25, .55, .8, .95, 1, 1)):
             f = cv(lambda c: [c.rect(round(cx + a * r * k), round(cy + b * r * k + max(0, i - 3)), 2 - (i > 4), 2 - (i > 4), cols[(q + i) % 2]) for q, (a, b) in enumerate(shape) if i < 5 or q % 2], h=H)
             sh.put(sh.win(f, 7, [(t + i * .13, t + i * .13 + (.13 if i < 4 else .28 if i == 5 else .5 if cols[0] == "#ffd9ec" else .2))]))
-    # clouds, far hills, castle
-    for y, dur, col, d in ((30, 60, "rgba(140,155,215,.35)", 0), (44, 42, "rgba(120,135,200,.40)", 9)):
+
+
+def balloon(ramp, k):
+    a = A.Art(30, 44).ell(15, 14, 12, 12.5, ramp)
+    a.poly([(5, 20), (25, 20), (18, 30), (12, 30)], ramp)
+    a.outline().sprite(S.PAW, 12, 10, {"k": "w"})
+    a.rect(12, 31, 1, 4, "k").rect(17, 31, 1, 4, "k").rect(10, 35, 10, 6, "k").rect(11, 36, 8, 4, A.WOOD[0])
+    return a.rect(12, 32 - k, 2, 2, "k").rect(16, 32 - k, 2, 2, "k").rect(12, 33 - k, 6, 3 + k, "o").rect(13, 34 - k, 1, 1, "k").rect(16, 34 - k, 1, 1, "k")
+
+
+def footer(th=NIGHT):
+    global WALL
+    WALL, day = th["wall"], th is DAY
+    H, G = 100, 84
+    sh, c = Sheet(W, H), Canvas(W, H)
+    sky = ["#4aa0e6", "#5baaea", "#6fb8ee", "#86c5f2", "#9fd3f5", "#bae0f8", "#d6eefb"] if day else ["#0b0f2e", "#10163c", "#161e4c", "#1f2a60", "#2b3a78", "#3c5092", "#5268a8"]
+    for y in range(H):
+        c.rect(0, y, W, 1, sky[min(6, y * 7 // G)])
+    rng = Random(9)
+    sh.put(c)
+    for i in range(0 if day else 46):
+        s = cv(lambda c: c.rect(rng.randrange(W), rng.randrange(48), 1, 1, rng.choice(["#ffffff", "#cfdcff", "#fff3dc"])), h=H)
+        sh.put(sh.pulse(s, 3.2, [1, .8, .2, .8], -rng.random() * 3) if i % 2 else s)
+    sh.put(cv(lambda c: disc(disc(disc(c, 250, 18, 19, "rgba(255,243,220,.07)" if not day else "rgba(255,246,190,.30)"), 250, 18, 14, "rgba(255,243,220,.10)" if not day else "rgba(255,246,190,.45)"), 250, 18, 9, th["orb"])
+              .rect(245, 14, 3, 3, th["spot"]).rect(251, 19, 4, 3, th["spot"]).rect(250, 11, 2, 2, th["spot"]).rect(246, 22, 2, 1, th["spot"]), h=H))
+    clouds = ((30, 60, "rgba(255,255,255,.75)", 0), (44, 42, "rgba(255,255,255,.9)", 9)) if day else ((30, 60, "rgba(140,155,215,.35)", 0), (44, 42, "rgba(120,135,200,.40)", 9))
+    for y, dur, col, d in clouds:
         cl = cv(lambda c: [disc(disc(disc(c, x, y, 16, col, 3), x + 10, y - 3, 10, col, 3), x + 24, y, 12, col, 2.5) for x in (30, 170)], h=H)
         sh.put(sh.move(cl, dur, [(0, -240, 0), (dur, 290, 0)], -d - dur * .45, "linear"))
+    if day:
+        for x, y, ramp, d in ((196, 4, A.RED, 0), (140, 3, A.PURPLE, 2.2)):
+            up = sh.frames([balloon(ramp, k).at(x, y, W, H) for k in (0, 1)], 1.8, -d)
+            sh.put(sh.move(up, 6, [(k * .5, round(3 * math.sin(k * math.pi / 6 + 1)), round(3 * math.sin(k * math.pi / 6))) for k in range(12)], -d))
+        for x, y, d in ((20, 14, 0), (32, 20, .2), (10, 22, .4)):
+            bird = sh.frames([cv(lambda c: c.rect(x, y - k, 2, 1, "k").rect(x + 2, y + 1 - k, 1, 1, "k").rect(x + 3, y + 1, 1, 1, "k").rect(x + 4, y + 1 - k, 1, 1, "k").rect(x + 5, y - k, 2, 1, "k"), h=H) for k in (0, 1)], .5, d)
+            sh.put(sh.move(bird, 26, [(0, -40, 0), (26, 290, -6)], -9, "linear"))
+    else:
+        meteor = cv(lambda c: [c.rect(i, i // 2, 1, 1, f"rgba(255,255,255,{.1 + i * .06:.2f})") for i in range(15)], h=H)
+        sh.put(sh.move(meteor, 9, [(0, 110, 0, 0), (3, 110, 0, 1), (3.8, 190, 40, 0), (9, 190, 40, 0)], 0, "linear"))
+        fireworks(sh, H)
     far = Canvas(W, H)
     for x in range(W):
         t = round(66 + 6 * math.sin(x * .035 + 1) + 3 * math.sin(x * .11))
-        far.rect(x, t, 1, H - t, "#1d2454")
+        far.rect(x, t, 1, H - t, "#8cc58a" if day else "#1d2454")
         t = round(74 + 4 * math.sin(x * .05 + 4) + 2 * math.sin(x * .17))
-        far.rect(x, t, 1, H - t, "#171b44")
-    dark, edge = "#120f2c", "#3a3f7a"
+        far.rect(x, t, 1, H - t, "#6db06b" if day else "#171b44")
+    dark, edge, roof = ("#b9aec4", "#8f84a3", "#c8505e") if day else ("#120f2c", "#3a3f7a", "#2a1d52")
     towers = ((30, 14, 36), (44, 26, 22), (70, 12, 46), (82, 26, 24), (108, 14, 38))
     for x, w, h in towers:
         far.rect(x, G - h, w, h, dark).rect(x + w - 1, G - h, 1, h, edge)
@@ -619,17 +803,17 @@ def footer():
             far.rect(i, G - h - 2, 2, 2, dark)
         if w < 20:  # pointed roof
             for i in range(w // 2 + 2):
-                far.rect(x + w // 2 - i, G - h - 2 - (w // 2 + 2) + i - 1, i * 2, 1, "#2a1d52")
+                far.rect(x + w // 2 - i, G - h - 2 - (w // 2 + 2) + i - 1, i * 2, 1, roof)
     sh.put(far)
     for i, (x, w, h) in enumerate(towers):
         for wx, wy in (((x + w // 2 - 1, G - h + 6),) if w < 20 else ((x + 5, G - h + 7), (x + 13, G - h + 7), (x + 20, G - h + 7))):
-            sh.put(sh.pulse(cv(lambda c: c.rect(wx, wy, 2, 3, "#ffc95e").rect(wx, wy, 2, 1, "#fff0a8"), h=H), 4, [1, .8, 1, rng.choice([.2, 1]), 1], -i * .7 - wx * .1))
+            sh.put(sh.pulse(cv(lambda c: c.rect(wx, wy, 2, 3, "#4a4468" if day else "#ffc95e").rect(wx, wy, 2, 1, "#2f2a48" if day else "#fff0a8"), h=H), 4, [1, .8, 1, rng.choice([.2, 1]), 1], -i * .7 - wx * .1))
         if w < 20:
             top = G - h - 2 - (w // 2 + 2) - 7
-            flag = [cv(lambda c: [c.rect(x + w // 2, top, 1, 8, "#8791c4")] + [c.rect(x + w // 2 + 1 + j, top + round(math.sin(k * 1.57 - j * .9) * .8) + 1, 1, 3, "r") for j in range(6)], h=H) for k in range(4)]
+            flag = [cv(lambda c: [c.rect(x + w // 2, top, 1, 8, "#5a5380" if day else "#8791c4")] + [c.rect(x + w // 2 + 1 + j, top + round(math.sin(k * 1.57 - j * .9) * .8) + 1, 1, 3, "r") for j in range(6)], h=H) for k in range(4)]
             sh.put(sh.frames(flag, .8, i * .1))
     wall = Canvas(W, H)
-    lit = lambda x, y: 2.2 + max(0, 1 - abs(x - 200) / 150) * 1.2
+    lit = lambda x, y: (3.6 if day else 2.2) + max(0, 1 - abs(x - 200) / 150) * 1.2
     for x in range(0, W, 14):
         wall.rect(x, G - 5, 8, 6, "k").rect(x, G - 5, 7, 6, WALL[3]).rect(x, G - 5, 7, 1, WALL[5])
     bricks(wall, G, H, lit, 5)
@@ -639,7 +823,7 @@ def footer():
     x0 = 200 - text_w(word) // 2
     for i, ch in enumerate(word):  # letters ripple
         if ch != " ":
-            sh.put(sh.move(cv(lambda c: c.text(ch, x0 + i * 6, 56, "y", shadow="k"), h=H), 3, [(0, 0, 0), (.1, 0, -1), (.2, 0, -2), (.3, 0, -1), (.4, 0, 0)], i * .08))
+            sh.put(sh.move(cv(lambda c: c.text(ch, x0 + i * 6, 56, "w" if day else "y", shadow="k"), h=H), 3, [(0, 0, 0), (.1, 0, -1), (.2, 0, -2), (.3, 0, -1), (.4, 0, 0)], i * .08))
     # parade
     zoo = ((S.DOG_WALK, 0, None), (S.CAT_WALK, 34, None), (S.CAT_WALK, 60, {"o": "g", "O": "G"}), (S.DOG_WALK, 90, {"o": "b", "O": "B"}), (S.CAT_WALK, 122, {"o": "w", "O": "T"}))
     crew = ""
@@ -649,33 +833,71 @@ def footer():
     fly = sh.frames([cv(lambda c: c.sprite(f, 152, G - 15), h=H) for f in S.BUTTERFLY], .3)
     crew += sh.move(fly, 2.4, [(k * .3, (0, 2, 4, 5, 4, 2, 0, -1)[k], (0, -2, -3, -1, 1, 3, 2, 1)[k]) for k in range(8)])
     sh.put(sh.move(crew, 24, [(0, -165, 0), (24, 285, 0)], -12, "linear", "transform:translateX(66px);"))
-    return sh.render("Cats and dogs patrol the castle wall at night while fireworks go off")
+    WALL = NIGHT["wall"]
+    title = f"Cats and dogs patrol the castle wall {'under hot-air balloons' if day else 'at night while fireworks go off'}"
+    return sh.render(title), sh.render(title, view=(98, 180))
 
 
-def star_counts():
-    cache = Path(__file__).with_name("stars.json")
-    if "--stars" in sys.argv:
-        counts = {}
-        for q in QUESTS:
-            cmd = ["gh", "api", f"repos/{USER}/{q[1]}", "--jq", ".stargazers_count"]
-            counts[q[1]] = int(subprocess.run(cmd, check=True, capture_output=True, text=True).stdout)
-        cache.write_text(json.dumps(counts, indent=2) + "\n", encoding="utf-8", newline="\n")
+def gh(*args):
+    return subprocess.run(["gh", "api", *args], check=True, capture_output=True, text=True, encoding="utf-8").stdout
+
+
+def load_data():
+    """Star counts and contribution days, cached in tools/data.json."""
+    cache = Path(__file__).with_name("data.json")
+    if "--fetch" in sys.argv:
+        query = "{user(login:\"%s\"){contributionsCollection{contributionCalendar{totalContributions weeks{contributionDays{date contributionLevel}}}}}}" % USER
+        cal = json.loads(gh("graphql", "-f", f"query={query}"))["data"]["user"]["contributionsCollection"]["contributionCalendar"]
+        level = {"FIRST_QUARTILE": 1, "SECOND_QUARTILE": 2, "THIRD_QUARTILE": 3, "FOURTH_QUARTILE": 4}
+        days = [[d["date"], level[d["contributionLevel"]]] for w in cal["weeks"] for d in w["contributionDays"] if d["contributionLevel"] in level]
+        data = dict(stars={q[1]: int(gh(f"repos/{USER}/{q[1]}", "--jq", ".stargazers_count")) for q in QUESTS}, contributions=cal["totalContributions"], days=days)
+        cache.write_text(json.dumps(data) + "\n", encoding="utf-8", newline="\n")
     return json.loads(cache.read_text(encoding="utf-8"))
 
 
+def readme(data):
+    """README.md from the same CONFIG, so the pictures and their alt texts cannot drift apart."""
+    def pic(name, alt, day=False, width="100%"):
+        light = f'<source media="(prefers-color-scheme: light)" srcset="assets/{name}-day.svg">' if day else ""
+        alt = alt.replace("&", "&amp;").replace('"', "&quot;")
+        return f'<picture><source media="(max-width: 600px)" srcset="assets/{name}-m.svg">{light}<img src="assets/{name}.svg" width="{width}" alt="{alt}"></picture>'
+    link = lambda url, img: f'<a href="{url}">{img}</a>'
+    out = [pic("banner", f"{NAME.title()}, {ROLE}: a cat king, a dog knight and a cat mage in a pixel castle", day=True), ""]
+    out += [" ".join(link(url, pic(f"link-{icon}", alt, width="32%")) for _, url, icon, alt in LINKS), ""]
+    out.append(pic("sign-quests", "Quest log"))
+    for slug, repo, kind, _, name, lines, _, chips in QUESTS:
+        extra = f" {data['stars'][repo]} stars. {', '.join(chips)}." if chips else ""
+        out.append(link(f"https://github.com/{USER}/{repo}", pic(f"quest-{slug}", f"{kind}: {name}. {' '.join(lines)}{extra}")))
+    out += ["", pic("sign-status", "Character status"), pic("status", "; ".join(f"{k}: {v}" for k, v in INFO) + "; " + ", ".join(BUFFS)), ""]
+    out += [pic("sign-career", "Adventure log"), pic("career", "; ".join(f"{y}: {t}, {p}" for y, t, p, _ in CAREER)), ""]
+    out += [pic("sign-inventory", "Inventory"), pic("inventory", "; ".join(f"{sub}: {', '.join(items)}" for _, sub, _, items in GEAR)), ""]
+    out += [pic("sign-trophies", "Trophy room"), pic("trophies", "; ".join(f"{t} ({d})" for *_, t, d in TROPHIES)), ""]
+    out += [pic("sign-garden", "Castle garden"), pic("garden", f"{data['contributions']} contributions in the last year; each flower is a recent day with commits"), ""]
+    out.append(pic("footer", "Thanks for visiting! Cats and dogs patrol the castle wall", day=True))
+    return '<div align="center">\n\n' + "\n".join(out) + "\n\n</div>\n"
+
+
 def main():
+    global W
     OUT.mkdir(exist_ok=True)
-    files = {"banner": banner(), "status": status(), "inventory": inventory(), "footer": footer(),
-             "career": career(), "trophies": trophies()}
-    for key, label in (("status", "CHARACTER STATUS"), ("inventory", "INVENTORY"), ("quests", "QUEST LOG"),
-                       ("career", "ADVENTURE LOG"), ("trophies", "TROPHY ROOM")):
-        files[f"sign-{key}"] = sign(label)
-    stars = star_counts()
-    for slug, repo, *q in QUESTS:
-        files[f"quest-{slug}"] = quest(*q, stars[repo])
+    data, files = load_data(), {}
+    files["banner"], files["banner-m"] = banner()
+    files["footer"], files["footer-m"] = footer()
+    files["banner-day"], files["footer-day"] = banner(DAY)[0], footer(DAY)[0]
+    signs = (("quests", "QUEST LOG"), ("status", "CHARACTER STATUS"), ("career", "ADVENTURE LOG"), ("inventory", "INVENTORY"), ("trophies", "TROPHY ROOM"), ("garden", "CASTLE GARDEN"))
+    for W, tail in ((PHONE, "-m"), (WIDE, "")):
+        files |= {f"sign-{k}{tail}": sign(label) for k, label in signs}
+        files |= {f"quest-{slug}{tail}": quest(*q, data["stars"][repo]) for slug, repo, *q in QUESTS}
+        files |= {f"link-{icon}{tail}": link_button(label, icon) for label, _, icon, _ in LINKS}
+        files |= {f"{f.__name__}{tail}": f() for f in (status, career, inventory, trophies)}
+        files[f"garden{tail}"] = garden(data["contributions"], data["days"])
+    for old in OUT.glob("*.svg"):
+        if old.stem not in files:
+            old.unlink()
     for name, svg in files.items():
         (OUT / f"{name}.svg").write_text(svg, encoding="utf-8", newline="\n")
-        print(f"{name:22} {len(svg)/1024:6.1f} KB")
+    (OUT.parent / "README.md").write_text(readme(data), encoding="utf-8", newline="\n")
+    print(f"{len(files)} images, {sum(map(len, files.values())) / 1024:.0f} KB")
 
 
 def preview():
@@ -685,10 +907,10 @@ def preview():
     for f in OUT.glob("*.svg"):
         svg = f.read_text(encoding="utf-8").replace("(prefers-reduced-motion:reduce)", "not all")
         (here / f.name).write_text(svg, encoding="utf-8", newline="\n")
-    page = (OUT.parent / "README.md").read_text(encoding="utf-8").replace('src="assets/', 'src="')
+    page = (OUT.parent / "README.md").read_text(encoding="utf-8").replace('="assets/', '="')
     (here / "index.html").write_text(
         '<!doctype html><meta charset="utf-8"><title>Preview</title><style>img{max-width:100%}</style>'
-        '<body style="background:#0d1117;margin:20px auto;width:846px;font-size:16px;line-height:1.5">' + page, encoding="utf-8")
+        '<body style="background:#0d1117;margin:20px auto;max-width:846px;font-size:16px;line-height:1.5">' + page, encoding="utf-8")
 
 
 if __name__ == "__main__":
