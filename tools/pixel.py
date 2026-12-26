@@ -116,7 +116,7 @@ class Sheet:
         """Flip-book animation. Frames overlap by a hair, so no instant is left empty."""
         n = len(items)
         cls = self._cls(f"0%{{opacity:1}}{100/n+.5:.3f}%,to{{opacity:0}}", dur, extra="opacity:0")
-        return "".join(self.g(x, cls + (" b" if i == 0 else ""), d + i * dur / n - dur) for i, x in enumerate(items))
+        return "".join(self.g(x, cls + (" b" if i == 0 else ""), (d + i * dur / n) % dur - dur) for i, x in enumerate(items))
 
     def win(self, x, dur, spans, d=0.0, base=False):
         """Show x only during the given (start, end) second spans of each cycle."""
@@ -139,7 +139,7 @@ class Sheet:
         return self.g(x, self._cls(kf, dur), d)
 
     def render(self, title, scale=3):
-        css = "*{animation-delay:calc(var(--d,0s) - var(--t,0s))!important}"
+        css = "*{animation-delay:calc(var(--d,0s) - var(--t,0s))!important;animation-fill-mode:backwards!important}"
         for (kf, dur, timing, extra), name in self.rules.items():
             css += f".{name}{{{extra + ';' if extra else ''}animation:{name} {dur}s {timing} infinite}}@keyframes {name}{{{kf}}}"
         return document(self.w, self.h, "".join(self.body), title, css, scale)
