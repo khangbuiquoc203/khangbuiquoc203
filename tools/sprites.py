@@ -153,3 +153,9 @@ CUP = mirror([
     "..kkkkkk", ".kkywyyy", "kykywyyy", "kykywyyy", "kykywyyy", ".kkywyyy", "..kyyyyy", "...kyyyy",
     "....kYYY", ".....kkY", "......kY", "......kY", "....kkYY", "...knnnn", "...kkkkk",
 ])
+MOUSE = [[
+    "......gg.", ".gggggkgg", "ggggggggp", "g.g..g...",
+], [
+    "......gg.", ".gggggkgg", "ggggggggp", "..g.g....",
+]]
+BUTTERFLY = [["cc.cc", "ccvcc", ".cvc.", "cc.cc"], ["..c..", ".cvc.", "..v..", ".c.c."]]

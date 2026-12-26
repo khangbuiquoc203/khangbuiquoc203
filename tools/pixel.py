@@ -65,21 +65,20 @@ class Canvas:
     def svg(self) -> str:
         """Greedy-merge same-coloured pixels into rectangles, one path per colour."""
         left, out = dict(self.px), {}
-        for y in range(self.h):
-            for x in range(self.w):
-                c = left.get((x, y))
-                if c is None:
-                    continue
-                w = 1
-                while left.get((x + w, y)) == c:
-                    w += 1
-                h = 1
-                while all(left.get((x + i, y + h)) == c for i in range(w)):
-                    h += 1
-                for j in range(h):
-                    for i in range(w):
-                        del left[x + i, y + j]
-                out.setdefault(c, []).append(f"M{x} {y}h{w}v{h}h-{w}z")
+        for x, y in sorted(self.px, key=lambda p: (p[1], p[0])):
+            c = left.get((x, y))
+            if c is None:
+                continue
+            w = 1
+            while left.get((x + w, y)) == c:
+                w += 1
+            h = 1
+            while all(left.get((x + i, y + h)) == c for i in range(w)):
+                h += 1
+            for j in range(h):
+                for i in range(w):
+                    del left[x + i, y + j]
+            out.setdefault(c, []).append(f"M{x} {y}h{w}v{h}h-{w}z")
         return "".join(f'<path fill="{c}" d="{"".join(p)}"/>' for c, p in out.items())
 
 
@@ -87,11 +86,70 @@ def mirror(rows):
     return [r + r[::-1] for r in rows]
 
 
+class Sheet:
+    """An animated SVG. Every helper returns markup; put() appends it to the drawing.
+
+    Timing goes through two CSS variables: --d (delay of one element) and --t (global
+    offset), so a test can freeze the whole picture at any moment by setting --t.
+    """
+
+    def __init__(self, w, h):
+        self.w, self.h, self.body, self.rules = w, h, [], {}
+
+    def put(self, *items):
+        self.body += [i.svg() if isinstance(i, Canvas) else i for i in items]
+        return self
+
+    def _cls(self, frames, dur, timing="steps(1)", extra=""):
+        key = (frames, dur, timing, extra)
+        return self.rules.setdefault(key, f"k{len(self.rules)}")
+
+    @staticmethod
+    def g(x, cls="", d=None, style=""):
+        x = x.svg() if isinstance(x, Canvas) else x
+        style = (f"--d:{d:.4f}s;" if d is not None else "") + style
+        cls = f' class="{cls}"' if cls else ""
+        style = f' style="{style}"' if style else ""
+        return f"<g{cls}{style}>{x}</g>"
+
+    def frames(self, items, dur, d=0.0):
+        """Flip-book animation. Frames overlap by a hair, so no instant is left empty."""
+        n = len(items)
+        cls = self._cls(f"0%{{opacity:1}}{100/n+.5:.3f}%,to{{opacity:0}}", dur, extra="opacity:0")
+        return "".join(self.g(x, cls + (" b" if i == 0 else ""), d + i * dur / n - dur) for i, x in enumerate(items))
+
+    def win(self, x, dur, spans, d=0.0, base=False):
+        """Show x only during the given (start, end) second spans of each cycle."""
+        marks = {0.0: 0}
+        for a, b in spans:
+            marks[a], marks[min(dur, b + .012)] = 1, 0
+        kf = "".join(f"{100*t/dur:.3f}%{{opacity:{v}}}" for t, v in sorted(marks.items()) if t < dur)
+        return self.g(x, self._cls(kf, dur, extra="opacity:0") + (" b" if base else ""), d)
+
+    def move(self, x, dur, keys, d=0.0, timing="steps(1)", style=""):
+        """keys: (second, dx, dy[, opacity])."""
+        kf = "".join(
+            f"{100*t/dur:.2f}%{{transform:translate({dx}px,{dy}px){f';opacity:{o[0]}' if o else ''}}}" for t, dx, dy, *o in keys
+        )
+        return self.g(x, self._cls(kf, dur, timing), d, style)
+
+    def pulse(self, x, dur, values, d=0.0):
+        n = len(values)
+        kf = "".join(f"{100*i/n:.1f}%{{opacity:{v}}}" for i, v in enumerate(values))
+        return self.g(x, self._cls(kf, dur), d)
+
+    def render(self, title, scale=3):
+        css = "*{animation-delay:calc(var(--d,0s) - var(--t,0s))!important}"
+        for (kf, dur, timing, extra), name in self.rules.items():
+            css += f".{name}{{{extra + ';' if extra else ''}animation:{name} {dur}s {timing} infinite}}@keyframes {name}{{{kf}}}"
+        return document(self.w, self.h, "".join(self.body), title, css, scale)
+
+
 def document(w, h, body, title, css="", scale=3) -> str:
     return (
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" width="{w*scale}" '
         f'height="{h*scale}" shape-rendering="crispEdges" role="img" aria-label="{title}">'
         f"<title>{title}</title><style>{css}"
-        "@media (prefers-reduced-motion:reduce){*{animation:none!important}}</style>"
+        "@media (prefers-reduced-motion:reduce){*{animation:none!important}.b{opacity:1!important}}</style>"
         f"{body}</svg>\n"
     )
