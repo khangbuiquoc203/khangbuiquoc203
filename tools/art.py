@@ -19,6 +19,10 @@ GOLD = ("#fff4ab", "#ffd34d", "#dd9a28", "#a0631b")
 BLUE = ("#8cc4ff", "#3f7fd6", "#2a549b", "#1d3a70")
 WOOD = ("#a8744a", "#7d5133", "#5a3a22", "#3b2416")
 PINK = ("#ffc0c8", "#f58a9b", "#d9647c", "#b0465f")
+BLACK = ("#6a6590", "#48436a", "#332f50", "#221e38")
+SNOW = ("#ffffff", "#f3eee6", "#d9cfca", "#b3a6ad")
+GREEN = ("#9be07a", "#4fae5a", "#2f7d4c", "#1f5540")
+LEATHER = ("#c98f5a", "#9a6238", "#6f4227", "#4a2a1a")
 PAW = [".kk.kk.", ".kk.kk.", "k.....k", "k.kkk.k", ".kkkkk.", ".kkkkk.", "..k.k.."]
 
 CW, CH, C = 64, 70, 32  # character canvas and its vertical axis
@@ -168,9 +172,9 @@ def king_tail(ph):
 
 
 # ----------------------------------------------------------------- knight
-def dog_head(y=38):
+def dog_head(y=38, ramp=BROWN, helm_on=True):
     a = Art()
-    head = Art().ell(C, y, 17.5, 14, BROWN, 2.5)
+    head = Art().ell(C, y, 17.5, 14, ramp, 2.5)
     head.poly([(C - 3, y - 13), (C + 3, y - 13), (C + 8, y + 9), (C - 8, y + 9)], CREAM[1]).outline("#33160f")
     head.ell(C, y + 7.5, 10, 6, CREAM).ell(C, y + 4, 4, 2.7, INK).rect(C - 2, y + 2, 2, 1, "#8d88a8")
     head.rect(C - 1, y + 6, 2, 3, INK).rect(C - 5, y + 9, 4, 1, INK).rect(C + 1, y + 9, 4, 1, INK)
@@ -179,9 +183,10 @@ def dog_head(y=38):
     helm.rect(C - 19, y - 8, 38, 3, GOLD[1]).rect(C - 19, y - 6, 38, 1, GOLD[2]).rect(C - 1, y - 17, 2, 9, GOLD[1])
     for x in (C - 14, C - 8, C + 7, C + 13):
         helm.rect(x, y - 8, 1, 1, "#ffffff")
-    a.paste(helm)
+    if helm_on:
+        a.paste(helm)
     for s in (-1, 1):
-        a.paste(Art().ell(C + s * 18, y + 5, 5.5, 11, BROWN[1:] + BROWN[3:], 2.3).outline("#33160f"))
+        a.paste(Art().ell(C + s * 18, y + 5, 5.5, 11, ramp[1:] + ramp[3:], 2.3).outline("#33160f"))
     return a
 
 
@@ -266,6 +271,137 @@ def orb(k):
 def mage_tail(ph):
     pts = [(C + 15 + 12 * t + sin(ph + t * 3) * 3.5 * t, 64 - 22 * t) for t in [i / 14 for i in range(15)]]
     return Art().tube(pts, 2.8, 2.2, GREY, tip=GREY[2:] + GREY[2:]).outline("#26264a")
+
+
+# ------------------------------------------------------------ shopkeepers
+def torso(ramp, apron=None, trim=GOLD):
+    a = Art().paste(Art().ell(C, 59, 15, 10, ramp).outline())
+    if apron:
+        a.paste(Art().poly([(C - 8, 52), (C + 8, 52), (C + 10, 69), (C - 10, 69)], apron).outline())
+    for s in (-1, 1):
+        a.paste(Art().ell(C + s * 14, 58, 5, 6, ramp).outline())
+    return a
+
+
+def smith():
+    """Husky blacksmith: goggles on the forehead, leather apron."""
+    y = 38
+    head = dog_head(y, GREY, helm_on=False)
+    strap = Art().rect(C - 17, y - 10, 34, 3, LEATHER[2])
+    for x in (C - 7, C + 7):
+        strap.ell(x, y - 9, 5, 4.5, GOLD).ell(x, y - 9, 3.4, 3, ("#d9fbff", "#7fd8ee", "#3f9fc4", "#2b6d94"))
+    return dict(body=torso(SNOW, LEATHER), head=head.paste(strap.outline()), open=eyes(y, "#6fc3ff"), shut=eyes_shut(y))
+
+
+def hammer():
+    a = Art().rect(C + 19, 40, 3, 22, WOOD[1]).rect(C + 21, 40, 1, 22, WOOD[2])
+    a.rect(C + 13, 32, 15, 9, STEEL[2]).rect(C + 13, 32, 15, 2, STEEL[0]).rect(C + 13, 39, 15, 2, STEEL[3]).outline()
+    return a.paste(Art().ell(C + 20, 57, 4.5, 3.6, GREY).outline("#26264a"))
+
+
+def scout():
+    """Snow-white lookout cat in a feathered green hat."""
+    y = 38
+    head = cat_head(SNOW, y, stripes=False)
+    cap = Art().poly([(C - 15, y - 9), (C + 17, y - 9), (C + 8, y - 21), (C - 8, y - 20)], GREEN).outline()
+    cap.paste(Art().poly([(C - 21, y - 10), (C + 23, y - 10), (C + 17, y - 6), (C - 17, y - 6)], GREEN).outline())
+    quill = [(C + 6 + 13 * t, y - 14 - 15 * t + 5 * t * t) for t in [i / 12 for i in range(13)]]
+    cap.paste(Art().tube(quill, 1.6, 2.6, RED).outline())
+    return dict(body=torso(GREEN, None), head=head.paste(cap), open=eyes(y, "#58b8ff"), shut=eyes_shut(y))
+
+
+def spyglass():
+    a = Art().poly([(C - 30, 46), (C - 14, 50), (C - 14, 56), (C - 30, 54)], GOLD)
+    a.rect(C - 31, 45, 3, 10, WOOD[1]).rect(C - 15, 49, 3, 8, WOOD[1]).outline()
+    return a.rect(C - 30, 47, 1, 5, "#d9fbff").paste(Art().ell(C - 16, 58, 4.2, 3.4, SNOW).outline())
+
+
+def alchemist():
+    """Black cat with round glasses."""
+    y = 38
+    head = cat_head(BLACK, y, stripes=False)
+    band = Art().rect(C - 15, y - 13, 30, 3, PURPLE[1]).rect(C - 15, y - 11, 30, 1, PURPLE[2]).rect(C - 2, y - 14, 4, 4, GOLD[1])
+    specs = Art()
+    for x in (C - 10, C + 9):
+        for d in range(0, 360, 9):
+            specs.rect(round(x + 6.4 * cos(d * pi / 180)), round(y - .5 + 6.4 * sin(d * pi / 180)), 1, 1, GOLD[1])
+    specs.rect(C - 4, y - 2, 8, 1, GOLD[1])
+    return dict(body=torso(PURPLE, SNOW), head=head.paste(band.outline()).paste(specs), open=eyes(y, "#9ff07a"), shut=eyes_shut(y))
+
+
+def flask(k):
+    ramp = (("#d6ff9e", "#8fe05a", "#4fa53e", "#2f6e36"), ("#ffc2ee", "#f07ad0", "#b84aa6", "#7a2f7a"), ("#b5f6ff", "#5fd3ee", "#2f97c4", "#215f94"))[k]
+    a = Art().ell(C + 22, 52, 7, 7, ramp).rect(C + 20, 39, 5, 8, "#e6f6ff").rect(C + 19, 38, 7, 2, WOOD[1]).outline()
+    a.rect(C + 18, 48, 2, 3, "#ffffff")
+    return a.paste(Art().ell(C + 18, 59, 4.4, 3.4, BLACK).outline())
+
+
+# --------------------------------------------------------------- townsfolk
+MW, MH, M = 34, 38, 17  # small character canvas, axis; feet stand on row 36
+
+
+def mini(kind, fur, cloth, hat=None, apron=None):
+    """Small front-facing resident: returns its body, head and closed eyes."""
+    N = lambda: Art(MW, MH)
+    line = "#33160f" if fur in (ORANGE, BROWN) else INK
+    body = N()
+    for x in (M - 3, M + 3):
+        body.paste(N().ell(x, 35, 2.7, 1.9, fur).outline(line))
+    body.paste(N().ell(M, 30, 6.5, 5.2, cloth).outline(line))
+    if apron:
+        body.rect(M - 3, 28, 6, 7, apron[1]).rect(M - 3, 28, 6, 1, apron[0])
+    for s in (-1, 1):
+        body.paste(N().ell(M + s * 7, 30, 2.3, 2.3, fur).outline(line))
+    head, y = N(), 19
+    ears = N()
+    if kind == "cat":
+        for s in (-1, 1):
+            ears.poly([(M + s * 9.5, y - 2), (M + s * 9, y - 11), (M + s * 2.5, y - 5)], fur)
+        ears.outline(line)
+        for s in (-1, 1):
+            ears.rect(M - 8 if s < 0 else M + 6, y - 7, 2, 3, PINK[1])
+    head.paste(ears).paste(N().ell(M, y, 10, 7.5, fur, 2.5).outline(line))
+    if kind == "dog":
+        head.poly([(M - 1.5, y - 7), (M + 1.5, y - 7), (M + 4, y + 4), (M - 4, y + 4)], CREAM[1])
+    head.ell(M, y + 4, 4.6, 2.8, CREAM).rect(M - 1, y + 1, 2, 2 if kind == "dog" else 1, INK if kind == "dog" else PINK[1])
+    head.rect(M - 1, y + 4, 2, 1, line).rect(M - 2, y + 3, 1, 1, line).rect(M + 1, y + 3, 1, 1, line)
+    if kind == "dog":
+        for s in (-1, 1):
+            head.paste(N().ell(M + s * 9.5, y + 2, 3, 5.6, fur[1:] + fur[3:]).outline(line))
+    else:
+        head.rect(M - 8, y + 3, 2, 1, "#ff9c8f").rect(M + 6, y + 3, 2, 1, "#ff9c8f")
+    if hat:
+        head.paste(HATS[hat](N, y))
+    look, shut = N(), N()
+    for x in (M - 6, M + 4):
+        look.rect(x, y - 2, 2, 4, "#ffe27a" if fur is BLACK else INK).rect(x, y - 2, 1, 1, "#ffffff")
+        if fur is BLACK:
+            look.rect(x + 1, y - 1, 1, 2, INK)
+        shut.rect(x - 1, y, 4, 1, INK)
+    return dict(body=body, head=head, open=look, shut=shut)
+
+
+def _dome(N, y, ramp, brim=None, h=6.5, cut=-3):
+    a = N().ell(M, y - 2, 9.5, h, ramp, 2.2, ymax=y + cut)
+    if brim:
+        a.rect(M - 12, y + cut, 24, 2, brim)
+    return a.outline()
+
+
+HATS = {
+    "chef": lambda N, y: N().paste(N().ell(M - 4, y - 11, 4, 3.6, SNOW).ell(M + 4, y - 11, 4, 3.6, SNOW).ell(M, y - 13, 4.5, 3.6, SNOW).rect(M - 6, y - 9, 12, 4, SNOW[1]).rect(M - 6, y - 6, 12, 1, SNOW[2]).outline()),
+    "helm": lambda N, y: _dome(N, y, STEEL).rect(M - 9, y - 4, 18, 1, GOLD[1]).paste(N().tube([(M + t * .8, y - 10 - 3 * sin(t * .5)) for t in range(7)], 1.4, 2, RED).outline()),
+    "bard": lambda N, y: N().paste(N().poly([(M - 10, y - 4), (M + 10, y - 4), (M + 6, y - 10), (M - 6, y - 11)], GREEN).outline()).paste(N().tube([(M + 5 + t, y - 9 - t * 1.1) for t in range(6)], 1.2, 1.8, RED).outline()),
+    "hard": lambda N, y: _dome(N, y, GOLD, GOLD[2]),
+    "beret": lambda N, y: N().paste(N().ell(M - 2, y - 7, 8.5, 3.4, RED).rect(M - 3, y - 12, 2, 2, RED[2]).outline()),
+    "pith": lambda N, y: _dome(N, y, CREAM, CREAM[3]).rect(M - 8, y - 5, 16, 1, LEATHER[1]),
+    "straw": lambda N, y: _dome(N, y, GOLD, GOLD[1], 5.5).rect(M - 8, y - 5, 16, 1, RED[1]),
+    "post": lambda N, y: _dome(N, y, BLUE).rect(M - 6, y - 3, 12, 2, INK).rect(M - 1, y - 7, 2, 2, GOLD[1]),
+    "crown": lambda N, y: N().paste(N().poly([(M - 6, y - 5), (M - 7, y - 11), (M - 3, y - 8), (M, y - 13), (M + 3, y - 8), (M + 7, y - 11), (M + 6, y - 5)], GOLD).outline()).rect(M - 1, y - 7, 2, 1, RED[1]),
+    "witch": lambda N, y: N().paste(N().poly([(M - 6, y - 5), (M + 6, y - 5), (M + 4, y - 16), (M + 1, y - 14)], PURPLE).rect(M - 6, y - 7, 12, 2, GOLD[1]).outline()).paste(N().ell(M, y - 4.5, 12, 2, PURPLE).outline()),
+    "ninja": lambda N, y: N().rect(M - 9, y - 5, 18, 3, RED[1]).rect(M - 9, y - 3, 18, 1, RED[2]).rect(M + 9, y - 5, 4, 2, RED[1]).rect(M + 11, y - 3, 4, 2, RED[1]),
+    "bow": lambda N, y: N().paste(N().poly([(M, y - 8), (M - 6, y - 11), (M - 6, y - 5)], PINK).poly([(M, y - 8), (M + 6, y - 11), (M + 6, y - 5)], PINK).rect(M - 1, y - 9, 2, 3, PINK[2]).outline()),
+}
 
 
 # ------------------------------------------------------------------ props

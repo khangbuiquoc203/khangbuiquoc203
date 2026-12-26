@@ -15,7 +15,10 @@
 <picture><source media="(max-width: 600px)" srcset="assets/sign-career-m.svg"><img src="assets/sign-career.svg" width="100%" alt="Adventure log"></picture>
 <picture><source media="(max-width: 600px)" srcset="assets/career-m.svg"><img src="assets/career.svg" width="100%" alt="2026-NOW: AI AUTOMATION ENGINEER, BOSCH GLOBAL SOFTWARE TECH; 2025-26: AI ENGINEER, GTEL OTS: VIDEO AI, GRAPHRAG; 2024-25: EMBEDDED TEST INTERN, BOSCH GLOBAL SOFTWARE TECH; 2024: SOFTWARE INTERN, FPT SOFTWARE: REACT WEB APP; 2026-28: MSC COMPUTER SCIENCE, HCMUT, VNU-HCM (IN PROGRESS); 2021-25: BACHELOR OF IT, AI MAJOR, HCMUTE, GPA 3.5/4.0"></picture>
 
-<picture><source media="(max-width: 600px)" srcset="assets/sign-inventory-m.svg"><img src="assets/sign-inventory.svg" width="100%" alt="Inventory"></picture>
+<picture><source media="(max-width: 600px)" srcset="assets/sign-town-m.svg"><img src="assets/sign-town.svg" width="100%" alt="Paw Kingdom"></picture>
+<picture><source media="(max-width: 600px)" srcset="assets/town-m.svg"><source media="(prefers-color-scheme: light)" srcset="assets/town-day.svg"><img src="assets/town.svg" width="100%" alt="Kingdom square: a baker, blacksmith, bard, fisher, guards, ninja, princess, witch and postman, all cats and dogs"></picture>
+
+<picture><source media="(max-width: 600px)" srcset="assets/sign-inventory-m.svg"><img src="assets/sign-inventory.svg" width="100%" alt="Royal market"></picture>
 <picture><source media="(max-width: 600px)" srcset="assets/inventory-m.svg"><img src="assets/inventory.svg" width="100%" alt="LANGUAGES: PYTHON, C/C++, TYPESCRIPT, SQL; VISION AI: PYTORCH, DEEPSTREAM, TENSORRT, CUDA; LLM APPS: LLM + RAG, GRAPHRAG, REACT, DOCKER"></picture>
 
 <picture><source media="(max-width: 600px)" srcset="assets/sign-trophies-m.svg"><img src="assets/sign-trophies.svg" width="100%" alt="Trophy room"></picture>

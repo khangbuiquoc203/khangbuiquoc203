@@ -138,18 +138,18 @@ class Sheet:
         kf = "".join(f"{100*i/n:.1f}%{{opacity:{v}}}" for i, v in enumerate(values))
         return self.g(x, self._cls(kf, dur), d)
 
-    def render(self, title, scale=3, view=None):
-        """view=(x, width) crops the drawing, e.g. for the phone version."""
+    def render(self, title, scale=3, view=None, top=0):
+        """view=(x, width) crops the drawing, e.g. for the phone version; top adds rows above y = 0."""
         css = "*{animation-delay:calc(var(--d,0s) - var(--t,0s))!important;animation-fill-mode:backwards!important}"
         for (kf, dur, timing, extra), name in self.rules.items():
             css += f".{name}{{{extra + ';' if extra else ''}animation:{name} {dur}s {timing} infinite}}@keyframes {name}{{{kf}}}"
         x, w = view or (0, self.w)
-        return document(w, self.h, "".join(self.body), title, css, scale, x)
+        return document(w, self.h + top, "".join(self.body), title, css, scale, x, -top)
 
 
-def document(w, h, body, title, css="", scale=3, x=0) -> str:
+def document(w, h, body, title, css="", scale=3, x=0, y=0) -> str:
     return (
-        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{x} 0 {w} {h}" width="{w*scale}" '
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{x} {y} {w} {h}" width="{w*scale}" '
         f'height="{h*scale}" shape-rendering="crispEdges" role="img" aria-label="{title}">'
         f"<title>{title}</title><style>{css}"
         "@media (prefers-reduced-motion:reduce){*{animation:none!important}.b{opacity:1!important}}</style>"
