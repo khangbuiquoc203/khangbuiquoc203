@@ -17,7 +17,7 @@
 <img src="assets/inventory.svg" width="100%" alt="Python, C/C++, TypeScript, SQL, PyTorch, DeepStream, TensorRT, CUDA, LLM and RAG, GraphRAG, React, Docker">
 
 <img src="assets/sign-trophies.svg" width="100%" alt="Trophy room">
-<img src="assets/trophies.svg" width="100%" alt="Top 3 global in speed on the NIST face recognition test with GTEL OTS; top 3 CTF HCMUTE 2023; top 27 ASCIS 2023; Deep Learning Specialization 2026">
+<img src="assets/trophies.svg" width="100%" alt="Top 3 global in speed and top 8 in Vietnam in accuracy on the NIST face recognition test with GTEL OTS; top 3 CTF HCMUTE 2023; top 27 ASCIS 2023; Deep Learning Specialization 2026">
 
 <img src="assets/footer.svg" width="100%" alt="Cats and dogs patrol the castle wall at night">
 

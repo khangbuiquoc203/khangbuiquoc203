@@ -47,6 +47,7 @@ CAREER = [  # years, title, place, colour
 ]
 TROPHIES = [  # cup colour, dark colour, title, detail
     ("y", "Y", "TOP 3 GLOBAL IN SPEED", "NIST FACE RECOGNITION TEST, GTEL OTS"),
+    ("y", "Y", "TOP 8 VIETNAM IN ACCURACY", "NIST FACE RECOGNITION TEST, GTEL OTS"),
     ("y", "Y", "TOP 3, CTF HCMUTE", "SECURITY COMPETITION, 2023"),
     ("s", "S", "TOP 27, ASCIS 2023", "ASEAN STUDENT SECURITY CONTEST"),
     ("c", "u", "DEEP LEARNING SPECIALIZATION", "DEEPLEARNING.AI, 5 COURSES, 2026"),
