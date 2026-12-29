@@ -25,7 +25,7 @@
 <picture><source media="(max-width: 600px)" srcset="assets/trophies-m.svg"><img src="assets/trophies.svg" width="100%" alt="TOP 3 GLOBAL IN SPEED (NIST FACE RECOGNITION TEST, GTEL OTS); TOP 8 VIETNAM IN ACCURACY (NIST FACE RECOGNITION TEST, GTEL OTS); TOP 3, CTF HCMUTE (SECURITY COMPETITION, 2023); TOP 27, ASCIS 2023 (ASEAN STUDENT SECURITY CONTEST); DEEP LEARNING SPECIALIZATION (DEEPLEARNING.AI, 5 COURSES, 2026)"></picture>
 
 <picture><source media="(max-width: 600px)" srcset="assets/sign-garden-m.svg"><img src="assets/sign-garden.svg" width="100%" alt="Castle garden"></picture>
-<picture><source media="(max-width: 600px)" srcset="assets/garden-m.svg"><img src="assets/garden.svg" width="100%" alt="353 contributions in the last year; each flower is a recent day with commits"></picture>
+<picture><source media="(max-width: 600px)" srcset="assets/garden-m.svg"><img src="assets/garden.svg" width="100%" alt="352 contributions in the last year; each flower is a recent day with commits"></picture>
 
 <picture><source media="(max-width: 600px)" srcset="assets/footer-m.svg"><source media="(prefers-color-scheme: light)" srcset="assets/footer-day.svg"><img src="assets/footer.svg" width="100%" alt="Thanks for visiting! Cats and dogs patrol the castle wall"></picture>
 
